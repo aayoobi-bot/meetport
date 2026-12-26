@@ -268,6 +268,9 @@ const els = {
   travelDateField: $("travelDateField"),
   travelDateInput: $("travelDateInput"),
   matchFilters: $("matchFilters"),
+  shareLayoverBtn: $("shareLayoverBtn"),
+  shareToast: $("shareToast"),
+  matchesSection: $("matchesSection"),
 };
 
 // Populate the worldwide airport list.
@@ -475,6 +478,8 @@ function render() {
   if (ready && upcomingMode && state.travelDate) {
     els.airportSummary.innerHTML += " · Travel date <strong>" + escapeHtml(formatTravelDate(state.travelDate)) + "</strong>";
   }
+
+  updateShareButton(ready ? airport : null);
 
   // Step 2
   const hasLinkedIn = !!state.linkedinUrl;
@@ -1443,6 +1448,156 @@ els.matchFilters.addEventListener("click", (e) => {
   render();
 });
 
+
+// ---- Share My Layover ----
+const SHARE_BASE = "https://meetportapp.com/";
+
+function shareTargetAirport(airport) {
+  if (airport) return { code: airport.code, mode: state.mode, date: state.travelDate };
+  const mine = state.myLayovers || [];
+  const live = mine.find((l) => l.mode !== "upcoming");
+  if (live) return { code: live.airport_code, mode: "live", date: "" };
+  const planned = mine.find((l) => l.mode === "upcoming");
+  if (planned) return { code: planned.airport_code, mode: "upcoming", date: planned.travel_date || "" };
+  return null;
+}
+
+function updateShareButton(airport) {
+  if (!els.shareLayoverBtn) return;
+  const target = shareTargetAirport(airport);
+  els.shareLayoverBtn.classList.toggle("hidden", !target);
+  if (target) els.shareLayoverBtn.dataset.code = target.code;
+}
+
+function buildShareLink(target) {
+  const params = new URLSearchParams();
+  params.set("airport", target.code);
+  if (target.mode === "upcoming") {
+    params.set("mode", "upcoming");
+    if (target.date && /^\d{4}-\d{2}-\d{2}$/.test(target.date)) params.set("date", target.date);
+  } else {
+    params.set("mode", "live");
+  }
+  return SHARE_BASE + "?" + params.toString();
+}
+
+function buildShareMessage(target) {
+  if (target.mode === "upcoming" && target.date) {
+    return "I'm connecting through " + target.code + " on " + formatTravelDate(target.date) +
+      " — join me on MeetPort to see who else will be at the airport";
+  }
+  return "I'm connecting through " + target.code + " — join me on MeetPort to see who else is at the airport";
+}
+
+let shareToastTimer = null;
+function showShareToast(text) {
+  if (!els.shareToast) return;
+  els.shareToast.textContent = text;
+  els.shareToast.classList.remove("hidden");
+  clearTimeout(shareToastTimer);
+  shareToastTimer = setTimeout(() => els.shareToast.classList.add("hidden"), 2800);
+}
+
+async function copyText(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {}
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+function prefersNativeShare() {
+  if (typeof navigator.share !== "function") return false;
+  const coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+  const mobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
+  return coarse || mobileUa;
+}
+
+let shareResetTimer = null;
+async function shareMyLayover() {
+  const airport = resolveAirport(state.airportQuery);
+  const target = shareTargetAirport(airport && !airport.pending ? airport : null);
+  if (!target) return;
+  const url = buildShareLink(target);
+  const text = buildShareMessage(target);
+
+  if (prefersNativeShare()) {
+    try {
+      await navigator.share({ title: "MeetPort — Share My Layover", text, url });
+      return;
+    } catch (e) {
+      if (e && e.name === "AbortError") return; // traveler closed the share sheet
+      // otherwise fall through to copying the link
+    }
+  }
+
+  const ok = await copyText(text + " " + url);
+  if (ok) {
+    showShareToast("Link copied!");
+    els.shareLayoverBtn.classList.add("copied");
+    clearTimeout(shareResetTimer);
+    shareResetTimer = setTimeout(() => els.shareLayoverBtn.classList.remove("copied"), 2000);
+  } else {
+    showShareToast("Copy this link: " + url);
+  }
+}
+
+// Open a shared link: ?airport=IAD&mode=live or ?airport=IAD&mode=upcoming&date=YYYY-MM-DD
+function applySharedLink() {
+  let params;
+  try { params = new URLSearchParams(window.location.search); } catch { return false; }
+  const rawAirport = (params.get("airport") || "").trim().toUpperCase();
+  if (!/^[A-Z]{3}$/.test(rawAirport)) return false;
+
+  const rawMode = (params.get("mode") || "live").trim().toLowerCase();
+  const mode = rawMode === "upcoming" || rawMode === "plan" ? "upcoming" : "live";
+  state.mode = mode;
+  state.matchFilter = mode;
+
+  if (mode === "upcoming") {
+    const rawDate = (params.get("date") || "").trim();
+    const today = addDaysLocal(0);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(rawDate) && !isNaN(new Date(rawDate + "T12:00:00"))) {
+      let v = rawDate;
+      if (v < today) v = addDaysLocal(1);
+      if (v > addDaysLocal(180)) v = addDaysLocal(180);
+      state.travelDate = v;
+    }
+    setupTravelDate();
+  }
+
+  state.airportQuery = rawAirport;
+  els.airportInput.value = rawAirport;
+  matchesLoadedFor = {};
+  render();
+
+  const scroll = () => {
+    const target = els.matchesSection || document.getElementById("step1Title");
+    if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  // Wait for layout (and the demo video metadata) before scrolling.
+  setTimeout(scroll, 350);
+  return true;
+}
+
+if (els.shareLayoverBtn) els.shareLayoverBtn.addEventListener("click", shareMyLayover);
+
 try { state.token = localStorage.getItem(TOKEN_KEY); } catch {}
+applySharedLink();
 if (state.token) refreshMe().then(() => { if (state.token) startHelloPolling(); });
 

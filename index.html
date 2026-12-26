@@ -54,7 +54,7 @@
   </script>
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=20261226b" />
+  <link rel="stylesheet" href="styles.css?v=20261226c" />
 </head>
 <body>
   <header class="topbar">
@@ -223,13 +223,16 @@
     </section>
 
     <!-- Step 3 -->
-    <section class="card" aria-labelledby="step3Title">
-      <div class="step-head">
+    <section class="card" id="matchesSection" aria-labelledby="step3Title">
+      <div class="step-head" id="matchesHead">
         <span class="step-num" aria-hidden="true">3</span>
         <div>
           <h2 id="matchesHeading">Travelers Near Your Gate</h2>
           <p class="muted" id="matchesSub">Top 3 travelers matched by gate, layover window, and shared interests.</p>
         </div>
+        <button type="button" id="shareLayoverBtn" class="btn btn-share hidden" aria-label="Share my layover with fellow travelers">
+          <span aria-hidden="true">&#8599;</span> Share My Layover
+        </button>
       </div>
 
       <div id="hellosPanel" class="hellos-panel inbox-panel hidden" aria-labelledby="hellosTitle">
@@ -289,6 +292,8 @@
     <p class="copyright">© 2026 MeetPort. All rights reserved.</p>
   </footer>
 
-  <script src="app.js?v=20261226b"></script>
+  <div id="shareToast" class="share-toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="app.js?v=20261226c"></script>
 </body>
 </html>
