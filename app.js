@@ -197,6 +197,8 @@ const state = {
   tabChosen: false,
   landed: false,
   fromSharedLink: false,
+  openThread: null,
+  setupOpen: false,
   openIcebreakers: new Set(),
   icebreakerIdx: {},
   sentIds: new Set(),
@@ -247,6 +249,15 @@ const els = {
   matchesGrid: $("matchesGrid"),
   joinSlot: $("joinSlot"),
   profileSigninSlot: $("profileSigninSlot"),
+  setupAccountSlot: $("setupAccountSlot"),
+  setupModal: $("setupModal"),
+  setupCloseBtn: $("setupCloseBtn"),
+  editSetupBtn: $("editSetupBtn"),
+  livePill: $("livePill"),
+  livePillText: $("livePillText"),
+  threadView: $("threadView"),
+  matchesSetupBtn: $("matchesSetupBtn"),
+  flightDetails: $("flightDetails"),
   emailSignin: $("emailSignin"),
   appTabs: $("appTabs"),
   tabMessagesBadge: $("tabMessagesBadge"),
@@ -1099,7 +1110,11 @@ async function goLive() {
     state.matchFilter = upcomingMode ? "upcoming" : "live";
     matchesLoadedFor = {};
     await loadMatches(airport.code);
-    if (state.user) setTab("matches", true);
+    if (state.user) {
+      closeSetupModal();
+      state.openThread = null;
+      setTab("messages", true);
+    }
   } catch (e) {
     els.goLiveStatus.textContent = e.message || "Couldn't save. Please try again.";
   }
@@ -1123,6 +1138,8 @@ async function sendHello(m, airport) {
     });
     state.sentIds.add(m.id);
     await refreshMe();
+    state.openThread = String(m.userId);
+    setTab("messages", true);
   } catch (e) {
     setSigninStatus(e.message || "Couldn't send your hello. Please try again.", true);
   }
@@ -1221,6 +1238,22 @@ function chatBubble(m, unseenIds) {
   "</div>";
 }
 
+function conversationRow(c, unseenIds) {
+  const key = String(c.id);
+  const last = c.messages[c.messages.length - 1] || {};
+  const unread = c.messages.filter((m) => !m.mine && (unseenIds.has(m.id) || state.freshHelloIds.has(m.id))).length;
+  const preview = (last.mine ? "You: " : "") + (last.message || (last.mine ? "You said hello" : "Said hello"));
+  return '<button type="button" class="convo-row' + (unread ? " has-new" : "") + '" data-open-thread="' + escapeHtml(key) + '">' +
+    '<span class="conversation-avatar" aria-hidden="true">' + escapeHtml(initials(c.name)) + "</span>" +
+    '<span class="convo-row-main">' +
+      '<span class="convo-row-top"><span class="convo-row-name">' + escapeHtml(c.name) + "</span>" +
+        '<span class="convo-row-time">' + escapeHtml(helloClock(last)) + "</span></span>" +
+      '<span class="convo-row-preview">' + escapeHtml(preview) + "</span>" +
+    "</span>" +
+    (unread ? '<span class="convo-unread" aria-label="' + unread + ' new">' + unread + "</span>" : '<span class="convo-chevron" aria-hidden="true">›</span>') +
+  "</button>";
+}
+
 function conversationCard(c, unseenIds) {
   const key = String(c.id);
   const first = String(c.name).split(" ")[0];
@@ -1229,8 +1262,9 @@ function conversationCard(c, unseenIds) {
   const status = state.threadStatus[key] || "";
   return '<article class="conversation' + (hasNew ? " has-new" : "") + '" data-conversation="' + escapeHtml(key) + '">' +
     '<header class="conversation-head">' +
+      '<button type="button" class="thread-back" data-close-thread aria-label="Back to messages">‹</button>' +
       '<div class="conversation-avatar" aria-hidden="true">' + escapeHtml(initials(c.name)) + "</div>" +
-      "<div><h4>Conversation with " + escapeHtml(c.name) + (c.airport ? " · " + escapeHtml(c.airport) : "") +
+      "<div><h4>" + escapeHtml(c.name) + (c.airport ? " · " + escapeHtml(c.airport) : "") +
         (hasNew ? ' <span class="hello-new-pill">New</span>' : "") + "</h4>" +
         (c.headline ? '<span class="muted">' + escapeHtml(c.headline) + "</span>" : "") + "</div>" +
     "</header>" +
@@ -1293,21 +1327,39 @@ function renderHellos() {
   const unseen = unseenReceived();
   const unseenIds = new Set(unseen.map((h) => h.id));
   renderHelloBanner(unseen);
-  if (!hasAny) {
-    els.conversations.innerHTML = "";
-    els.hellosBadge.classList.add("hidden");
-    return;
-  }
-  const focus = captureReplyFocus();
-  const conversations = buildConversations();
+  const conversations = hasAny ? buildConversations() : [];
+  const open = state.openThread ? conversations.find((c) => String(c.id) === String(state.openThread)) : null;
+  if (state.openThread && !open) state.openThread = null;
   els.hellosBadge.textContent = unseen.length ? unseen.length + " new" : String(conversations.length);
   els.hellosBadge.classList.toggle("hidden", conversations.length === 0);
   els.hellosBadge.classList.toggle("is-new", unseen.length > 0);
-  els.hellosPanel.classList.toggle("has-new", unseen.length > 0);
-  els.conversations.innerHTML = conversations.map((c) => conversationCard(c, unseenIds)).join("");
-  // Keep each thread scrolled to its newest message at the bottom.
-  els.conversations.querySelectorAll(".chat-thread").forEach((t) => { t.scrollTop = t.scrollHeight; });
-  restoreReplyFocus(focus);
+  els.hellosPanel.classList.toggle("has-new", unseen.length > 0 && !open);
+  els.hellosPanel.classList.toggle("thread-open", !!open);
+  document.body.classList.toggle("thread-open", !!open && onMessagesTab);
+  if (!hasAny) {
+    els.conversations.innerHTML = "";
+    if (els.threadView) { els.threadView.innerHTML = ""; els.threadView.classList.add("hidden"); }
+    els.conversations.classList.remove("hidden");
+    lastHellosSignature = hellosSignature(state.hellos);
+    return;
+  }
+  const focus = captureReplyFocus();
+  if (open && els.threadView) {
+    els.threadView.innerHTML = conversationCard(open, unseenIds);
+    els.threadView.classList.remove("hidden");
+    els.conversations.classList.add("hidden");
+    els.conversations.innerHTML = "";
+    els.threadView.querySelectorAll(".chat-thread").forEach((t) => { t.scrollTop = t.scrollHeight; });
+    const a = focus && els.threadView.querySelector('[data-thread-input="' + CSS.escape(focus.id) + '"]');
+    if (a) {
+      a.focus({ preventScroll: true });
+      try { a.setSelectionRange(focus.start, focus.end); } catch {}
+    }
+  } else {
+    if (els.threadView) { els.threadView.innerHTML = ""; els.threadView.classList.add("hidden"); }
+    els.conversations.classList.remove("hidden");
+    els.conversations.innerHTML = '<div class="convo-list">' + conversations.map((c) => conversationRow(c, unseenIds)).join("") + "</div>";
+  }
   lastHellosSignature = hellosSignature(state.hellos);
 }
 
@@ -1395,15 +1447,30 @@ async function sendThreadMessage(key) {
   renderHellos();
 }
 
-els.conversations.addEventListener("submit", (e) => {
-  const form = e.target.closest("[data-thread-form]");
-  if (!form) return;
-  e.preventDefault();
-  sendThreadMessage(form.dataset.threadForm);
-});
-els.conversations.addEventListener("input", (e) => {
-  const key = e.target.dataset && e.target.dataset.threadInput;
-  if (key) state.threadDrafts[key] = e.target.value;
+[els.conversations, els.threadView].filter(Boolean).forEach((root) => {
+  root.addEventListener("submit", (e) => {
+    const form = e.target.closest("[data-thread-form]");
+    if (!form) return;
+    e.preventDefault();
+    sendThreadMessage(form.dataset.threadForm);
+  });
+  root.addEventListener("input", (e) => {
+    const key = e.target.dataset && e.target.dataset.threadInput;
+    if (key) state.threadDrafts[key] = e.target.value;
+  });
+  root.addEventListener("click", (e) => {
+    const row = e.target.closest("[data-open-thread]");
+    if (row) {
+      state.openThread = row.dataset.openThread;
+      renderHellos();
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    if (e.target.closest("[data-close-thread]")) {
+      state.openThread = null;
+      renderHellos();
+    }
+  });
 });
 els.hellosRefreshBtn.addEventListener("click", () => pollHellos(true));
 els.helloBannerBtn.addEventListener("click", () => scrollToInbox(true));
@@ -1706,14 +1773,14 @@ function chooseLandingTab() {
   let saved = null;
   try { saved = sessionStorage.getItem(TAB_KEY); } catch {}
   if (state.fromSharedLink) state.activeTab = "matches";
-  else if (saved === "messages" || saved === "matches" || saved === "layover") state.activeTab = saved;
-  else if (hasConversations()) state.activeTab = "messages";
-  else if (hasLayover() || state.airportQuery.trim()) state.activeTab = "matches";
-  else state.activeTab = "layover";
+  else if (saved === "matches") state.activeTab = "matches";
+  else state.activeTab = "messages";
+  if (!hasLayover() && !state.fromSharedLink) openSetupModal(false);
 }
 
 function setTab(tab, userAction) {
-  if (tab !== "messages" && tab !== "matches" && tab !== "layover") return;
+  if (tab !== "messages" && tab !== "matches") return;
+  if (tab !== "messages") state.openThread = null;
   state.activeTab = tab;
   if (userAction) {
     state.tabChosen = true;
@@ -1730,7 +1797,7 @@ function setTab(tab, userAction) {
 function placeSignin() {
   const block = els.emailSignin;
   if (!block) return;
-  const target = state.user ? els.profileSigninSlot : els.joinSlot;
+  const target = state.user ? (els.setupAccountSlot || els.profileSigninSlot) : els.joinSlot;
   if (target && block.parentElement !== target) target.appendChild(block);
 }
 
@@ -1741,7 +1808,7 @@ function applyLayout() {
   if (signedIn || booting) body.classList.add("signed-in");
   else body.classList.remove("signed-in");
   if (signedIn) body.classList.remove("booting");
-  ["messages", "matches", "layover"].forEach((t) => body.classList.toggle("tab-" + t, signedIn && state.activeTab === t));
+  ["messages", "matches"].forEach((t) => body.classList.toggle("tab-" + t, signedIn && state.activeTab === t));
   if (els.appTabs) {
     els.appTabs.querySelectorAll(".app-tab").forEach((btn) => {
       const on = btn.dataset.tab === state.activeTab;
@@ -1770,7 +1837,7 @@ if (els.appTabs) {
   });
   els.appTabs.addEventListener("keydown", (e) => {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-    const tabs = ["messages", "matches", "layover"];
+    const tabs = ["messages", "matches"];
     const i = tabs.indexOf(state.activeTab);
     const next = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
     setTab(next, true);
@@ -1863,3 +1930,68 @@ if (els.safetyAgreeBtn) {
     }
   });
 }
+
+// ---------------------------------------------------------------------------
+// Setup pop-up: layover + profile details, opened on first sign-in or via Edit.
+// ---------------------------------------------------------------------------
+let setupReturnFocus = null;
+let setupAutoOpened = false;
+
+function openSetupModal(userAction) {
+  if (!state.user || !els.setupModal) return;
+  if (!userAction && setupAutoOpened) return;
+  setupAutoOpened = true;
+  setupReturnFocus = document.activeElement;
+  state.setupOpen = true;
+  placeSignin();
+  if (els.flightDetails && state.flight) els.flightDetails.open = true;
+  els.setupModal.classList.remove("hidden");
+  document.body.classList.add("modal-open");
+  setTimeout(() => { try { els.setupModal.querySelector(".setup-modal").focus({ preventScroll: true }); } catch {} }, 30);
+}
+
+function closeSetupModal() {
+  if (!els.setupModal) return;
+  state.setupOpen = false;
+  els.setupModal.classList.add("hidden");
+  if (els.safetyModal.classList.contains("hidden")) document.body.classList.remove("modal-open");
+  if (setupReturnFocus && typeof setupReturnFocus.focus === "function") {
+    try { setupReturnFocus.focus({ preventScroll: true }); } catch {}
+  }
+  setupReturnFocus = null;
+}
+
+function updateLiveBar() {
+  if (!els.livePillText) return;
+  const airport = resolveAirport(state.airportQuery);
+  const mine = state.myLayovers || [];
+  const current = (airport && mine.find((l) => l.airport_code === airport.code)) || state.liveLayover || mine[0] || null;
+  let text = "Set your layover";
+  if (airport && !airport.pending) {
+    const gate = state.gate.trim() || (current && current.airport_code === airport.code && current.gate) || "";
+    const upcoming = current && current.airport_code === airport.code && current.mode === "upcoming";
+    text = airport.code + (gate ? " · Gate " + gate : "") + (upcoming ? " · Planned" : "");
+  } else if (current) {
+    text = current.airport_code + (current.gate ? " · Gate " + current.gate : "");
+  }
+  els.livePillText.textContent = text;
+}
+
+if (els.setupModal) {
+  els.editSetupBtn.addEventListener("click", () => openSetupModal(true));
+  els.livePill.addEventListener("click", () => openSetupModal(true));
+  if (els.matchesSetupBtn) els.matchesSetupBtn.addEventListener("click", () => openSetupModal(true));
+  els.setupCloseBtn.addEventListener("click", closeSetupModal);
+  els.setupModal.addEventListener("click", (e) => { if (e.target === els.setupModal) closeSetupModal(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && state.setupOpen && els.safetyModal.classList.contains("hidden")) closeSetupModal();
+  });
+}
+
+// Keep the top-bar pill current whenever the page re-renders.
+const _applyLayoutBeforeLiveBar = applyLayout;
+applyLayout = function () {
+  _applyLayoutBeforeLiveBar();
+  updateLiveBar();
+  if (!state.user && state.setupOpen) closeSetupModal();
+};

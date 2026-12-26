@@ -54,7 +54,7 @@
   </script>
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=20261226f" />
+  <link rel="stylesheet" href="styles.css?v=20261226g" />
 </head>
 <body>
   <script>try{if(localStorage.getItem("meetport_session"))document.body.classList.add("signed-in","booting")}catch(e){}</script>
@@ -64,6 +64,15 @@
         <img class="brand-logo" src="meetport-logo.png" alt="MeetPort — global airport layover networking" width="888" height="203" />
       </a>
       <span class="global-pill">Any airport, worldwide</span>
+      <div class="live-bar" id="liveBar">
+        <button type="button" class="live-pill" id="livePill" aria-label="Edit your airport and gate">
+          <span class="mode-dot" aria-hidden="true"></span><span id="livePillText">Set your layover</span>
+        </button>
+        <button type="button" id="shareLayoverBtn" class="btn btn-share hidden" aria-label="Share my layover with fellow travelers">
+          <span aria-hidden="true">&#8599;</span> <span class="share-label">Share</span>
+        </button>
+        <button type="button" class="btn btn-secondary live-edit" id="editSetupBtn">Edit</button>
+      </div>
     </div>
   </header>
 
@@ -106,13 +115,20 @@
       <button type="button" class="app-tab" role="tab" id="tabMessages" data-tab="messages" aria-selected="false">
         Messages <span class="tab-badge hidden" id="tabMessagesBadge"></span>
       </button>
-      <button type="button" class="app-tab" role="tab" id="tabMatches" data-tab="matches" aria-selected="false">Matches</button>
-      <button type="button" class="app-tab" role="tab" id="tabLayover" data-tab="layover" aria-selected="false">My Layover</button>
+      <button type="button" class="app-tab" role="tab" id="tabMatches" data-tab="matches" aria-selected="false">People here</button>
     </div>
-    <button type="button" class="link-btn how-toggle" id="howToggle" aria-expanded="false" aria-controls="howSection">How it works</button>
   </nav>
 
-  <main class="container">
+  <!-- Setup pop-up: layover + profile details -->
+  <div id="setupModal" class="modal-backdrop setup-backdrop hidden" role="presentation">
+    <div class="modal setup-modal" role="dialog" aria-modal="true" aria-labelledby="setupTitle" tabindex="-1">
+      <div class="setup-head">
+        <div>
+          <h2 id="setupTitle">Your layover</h2>
+          <p class="muted">Add your airport, gate, and interests so nearby travelers can find you.</p>
+        </div>
+        <button type="button" class="setup-close" id="setupCloseBtn" aria-label="Close setup">&times;</button>
+      </div>
     <!-- Step 1 -->
     <section class="card layover-card" id="layoverSection" aria-labelledby="step1Title">
       <div class="step-head">
@@ -148,14 +164,10 @@
 
       <div class="hub-pills" id="hubPills" aria-label="Popular airports"></div>
 
-      <div class="form-grid">
-        <div class="field">
-          <label for="flightInput">Flight Number</label>
-          <input id="flightInput" type="text" placeholder="e.g., UA 918, BA 216" autocomplete="off" />
-        </div>
+      <div class="form-grid form-grid-two gate-grid">
         <div class="field">
           <label for="gateInput">Gate</label>
-          <input id="gateInput" type="text" placeholder="e.g., B42, A16" autocomplete="off" />
+          <input id="gateInput" type="text" placeholder="e.g., B42" autocomplete="off" />
         </div>
         <div class="field">
           <label for="windowSelect">Layover Window</label>
@@ -166,6 +178,13 @@
           </select>
         </div>
       </div>
+      <details class="optional-details" id="flightDetails">
+        <summary>Add flight number (optional)</summary>
+        <div class="field">
+          <label for="flightInput">Flight Number</label>
+          <input id="flightInput" type="text" placeholder="e.g., UA 918, BA 216" autocomplete="off" />
+        </div>
+      </details>
 
       <div id="airportSummary" class="summary-strip">Choose any airport worldwide to get started.</div>
     </section>
@@ -248,6 +267,11 @@
       </div>
     </section>
 
+      <div class="setup-account" id="setupAccountSlot"></div>
+    </div>
+  </div>
+
+  <main class="container">
     <!-- Step 3 -->
     <section class="card matches-card" id="matchesSection" aria-labelledby="step3Title">
       <div class="step-head" id="matchesHead">
@@ -256,9 +280,6 @@
           <h2 id="matchesHeading">Travelers Near Your Gate</h2>
           <p class="muted" id="matchesSub">Top 3 travelers matched by gate, layover window, and shared interests.</p>
         </div>
-        <button type="button" id="shareLayoverBtn" class="btn btn-share hidden" aria-label="Share my layover with fellow travelers">
-          <span aria-hidden="true">&#8599;</span> Share My Layover
-        </button>
       </div>
 
       <div id="hellosPanel" class="hellos-panel inbox-panel hidden" aria-labelledby="hellosTitle">
@@ -267,9 +288,10 @@
           <button type="button" id="hellosRefreshBtn" class="link-btn hellos-refresh">Refresh</button>
         </div>
         <p class="fine-print hellos-live-note" id="hellosLiveNote">Your conversations with other travelers. New messages appear here automatically.</p>
+        <div id="threadView" class="thread-view hidden"></div>
         <div id="conversations" class="conversations"></div>
         <div id="messagesEmpty" class="empty-state messages-empty hidden">
-          <p>No messages yet. Say hello to a traveler in <button type="button" class="link-btn" data-goto-tab="matches">Matches</button> and your conversation will appear here.</p>
+          <p>No messages yet. Say hello to a traveler in <button type="button" class="link-btn" data-goto-tab="matches">People here</button> and your conversation will appear here.</p>
         </div>
       </div>
 
@@ -280,7 +302,7 @@
       </div>
 
       <div id="matchesEmpty" class="empty-state">
-        <p>Choose your airport in Step 1 to see travelers near your gate.</p>
+        <p>Add your airport to see travelers near your gate. <button type="button" class="link-btn" id="matchesSetupBtn">Set up my layover</button></p>
       </div>
 
       <div id="matchesGrid" class="matches-grid"></div>
@@ -320,6 +342,6 @@
 
   <div id="shareToast" class="share-toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=20261226f"></script>
+  <script src="app.js?v=20261226g"></script>
 </body>
 </html>

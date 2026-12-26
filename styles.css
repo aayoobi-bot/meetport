@@ -1077,3 +1077,106 @@ body.signed-in.tab-messages .hellos-head { justify-content: flex-end; }
 body.signed-in.tab-messages .hellos-live-note { display: none; }
 body.signed-in.tab-messages .hello-banner { display: none; }
 body.modal-open .hello-banner { visibility: hidden; }
+
+/* ==========================================================================
+   Texting-first signed-in screen + setup pop-up (2026-12-26g)
+   ========================================================================== */
+.live-bar { display: none; }
+body.signed-in .live-bar { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.live-pill {
+  display: inline-flex; align-items: center; gap: 7px;
+  border: 1px solid var(--border); background: var(--accent-soft); color: var(--accent);
+  border-radius: 999px; padding: 7px 12px; font: inherit; font-size: 0.84rem; font-weight: 700;
+  cursor: pointer; white-space: nowrap; max-width: 46vw; overflow: hidden; text-overflow: ellipsis;
+}
+.live-bar .btn-share { margin-left: 0; padding: 7px 12px; font-size: 0.84rem; border-radius: 999px; }
+.live-edit { padding: 7px 12px; font-size: 0.84rem; border-radius: 999px; }
+
+/* Signed-out visitors see the hero, join card and video only */
+body:not(.signed-in) .matches-card { display: none; }
+
+/* Setup pop-up */
+.setup-backdrop { align-items: flex-end; padding: 0; z-index: 1900; }
+.setup-modal {
+  max-width: 640px; width: 100%;
+  max-height: 92vh; max-height: 92dvh;
+  border-radius: 20px 20px 0 0;
+  padding: 18px 16px 22px;
+  background: var(--bg);
+}
+@media (min-width: 680px) {
+  .setup-backdrop { align-items: center; padding: 16px; }
+  .setup-modal { border-radius: 20px; padding: 22px; }
+}
+.setup-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 0 2px 14px; }
+.setup-head h2 { margin: 0 0 2px; font-size: 1.2rem; }
+.setup-close {
+  border: none; background: #fff; border: 1px solid var(--border); border-radius: 50%;
+  width: 36px; height: 36px; font-size: 1.4rem; line-height: 1; cursor: pointer; color: var(--muted); flex: 0 0 auto;
+}
+.setup-modal .card { padding: 18px 16px; margin-bottom: 14px; box-shadow: none; }
+.setup-modal .step-num { display: none; }
+.setup-modal .step-head { margin-bottom: 14px; }
+.setup-modal .hub-pills { gap: 6px; }
+.optional-details { margin-top: 12px; }
+.optional-details summary { cursor: pointer; color: var(--accent); font-size: 0.86rem; font-weight: 600; }
+.optional-details .field { margin-top: 10px; }
+.setup-account .email-signin { margin: 0; background: #fff; }
+.setup-account .signin-actions { display: none; }
+.gate-grid { margin-top: 14px; }
+
+/* Conversation list */
+.convo-list { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.convo-row {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  padding: 12px 14px; border: none; border-bottom: 1px solid var(--border);
+  background: #fff; font: inherit; text-align: left; cursor: pointer; color: var(--text);
+}
+.convo-row:last-child { border-bottom: none; }
+.convo-row:hover { background: #f8fafc; }
+.convo-row.has-new { background: #fffaf0; }
+.convo-row-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.convo-row-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.convo-row-name { font-weight: 700; font-size: 0.98rem; }
+.convo-row-time { color: var(--muted); font-size: 0.76rem; white-space: nowrap; }
+.convo-row-preview { color: var(--muted); font-size: 0.88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.convo-row.has-new .convo-row-preview { color: var(--text); font-weight: 600; }
+.convo-unread {
+  flex: 0 0 auto; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px;
+  background: #d97706; color: #fff; font-size: 0.74rem; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.convo-chevron { color: #b6bec9; font-size: 1.4rem; line-height: 1; }
+
+/* Open thread */
+.thread-back {
+  flex: 0 0 auto; border: none; background: var(--accent-soft); color: var(--accent);
+  width: 36px; height: 36px; border-radius: 50%; font-size: 1.6rem; line-height: 1; cursor: pointer;
+}
+body.signed-in.tab-messages .thread-view .conversation { border: none; padding: 0; background: transparent; }
+body.signed-in.tab-messages .thread-view .chat-thread { max-height: none; min-height: 40vh; background: transparent; padding: 6px 0; }
+body.signed-in.tab-messages .thread-view .chat-theirs .chat-bubble { background: #fff; }
+body.signed-in.tab-messages.thread-open .hellos-head { display: none; }
+body.signed-in.tab-messages .hellos-panel.thread-open { background: transparent; }
+
+@media (max-width: 420px) {
+  .live-bar .share-label { display: none; }
+  .live-bar .btn-share { padding: 7px 10px; }
+  body.signed-in .brand-logo { height: 26px; }
+}
+
+/* Setup pop-up always shows the layover and profile forms */
+body.signed-in .setup-modal .layover-card,
+body.signed-in .setup-modal .profile-card { display: block; }
+.setup-modal .profile-card .email-signin { display: none; }
+.setup-account .signed-in-row { margin-bottom: 4px; }
+
+/* Thread reply bar stays reachable at the bottom of the screen */
+body.signed-in.tab-messages .thread-view .chat-reply {
+  position: sticky; bottom: 0; z-index: 5;
+  background: var(--bg); padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+  margin-top: 4px;
+}
+.setup-modal .layover-card .step-head { display: none; }
+.setup-modal .profile-card .step-head h2 { font-size: 1.05rem; }
+.setup-modal .profile-card .step-head .muted { display: none; }
