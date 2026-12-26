@@ -1103,7 +1103,7 @@ async function sendHello(m, airport) {
 // Incoming Hellos / Messages inbox: prominent, auto-refreshing, with inline replies.
 // ---------------------------------------------------------------------------
 const SEEN_KEY_PREFIX = "meetport_seen_hellos_";
-const HELLO_POLL_MS = 5000;
+const HELLO_POLL_MS = 2500;
 let helloPollTimer = null;
 let helloPollInFlight = false;
 let lastHellosSignature = null;
