@@ -723,3 +723,33 @@ body {
   .mode-pill { flex: 1 1 0; justify-content: center; padding: 9px 8px; font-size: 0.82rem; }
   .travel-date-field { max-width: 100%; }
 }
+
+/* LinkedIn profile field + custom interests */
+.linkedin-field { margin: 4px 0 12px; }
+.linkedin-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.linkedin-row input { flex: 1 1 220px; min-width: 0; }
+.linkedin-row .btn { flex: 0 0 auto; }
+.linkedin-status { margin: 6px 0 0; }
+.linkedin-status.error { color: #b42318; }
+.linkedin-status.ok { color: var(--success-text, #1d7a46); }
+.linkedin-status a { color: var(--linkedin); font-weight: 600; }
+.other-interest { margin-top: 12px; }
+.chip.chip-custom::after { content: " \00d7"; font-weight: 700; }
+.match-linkedin {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--linkedin);
+  text-decoration: none;
+  margin: 2px 0 4px;
+}
+.match-linkedin:hover { text-decoration: underline; }
+@media (max-width: 520px) {
+  .linkedin-row .btn { flex: 1 1 100%; justify-content: center; }
+}

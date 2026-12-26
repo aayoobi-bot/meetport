@@ -186,11 +186,29 @@
           <span id="phoneBtnLabel">Verify Phone (Optional)</span>
         </button>
       </div>
-      <p class="fine-print">Verification adds a badge to your profile. Nothing is shared with LinkedIn and no phone number is collected.</p>
+      <div class="field linkedin-field hidden" id="linkedinField">
+        <label for="linkedinInput">Your LinkedIn profile (optional)</label>
+        <div class="linkedin-row">
+          <input id="linkedinInput" type="text" inputmode="url" autocomplete="url" spellcheck="false"
+                 placeholder="linkedin.com/in/your-name" aria-describedby="linkedinStatus" />
+          <button type="button" id="linkedinSaveBtn" class="btn btn-secondary">Save LinkedIn</button>
+        </div>
+        <p class="fine-print linkedin-status" id="linkedinStatus" role="status" aria-live="polite">Paste your profile link or type your LinkedIn name. Travelers you match with can open it from your card.</p>
+      </div>
+      <p class="fine-print">Adding your LinkedIn shares your profile link with travelers you match with. MeetPort doesn't sign in to LinkedIn, and no phone number is collected.</p>
 
       <div class="field">
-        <label>Interests</label>
-        <div id="interestChips" class="chips"></div>
+        <label id="interestsLabel">Interests</label>
+        <div id="interestChips" class="chips" role="group" aria-labelledby="interestsLabel"></div>
+        <div class="other-interest hidden" id="otherInterestField">
+          <label for="otherInterestInput">Add your own interest</label>
+          <div class="linkedin-row">
+            <input id="otherInterestInput" type="text" maxlength="40" autocomplete="off"
+                   placeholder="e.g., Architecture, Jazz, Water policy" aria-describedby="otherInterestStatus" />
+            <button type="button" id="otherInterestAdd" class="btn btn-secondary">Add</button>
+          </div>
+          <p class="fine-print linkedin-status" id="otherInterestStatus" role="status" aria-live="polite">Type an interest and tap Add. Tap it again to remove it.</p>
+        </div>
       </div>
 
       <div class="golive-row">

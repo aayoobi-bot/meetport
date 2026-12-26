@@ -61,7 +61,23 @@ const ALL_INTERESTS = [
   "Consulting & Strategy",
   "Travel & Aviation",
   "Global Affairs",
+  "AI & Data",
+  "Engineering",
+  "Marketing & Sales",
+  "Law & Policy",
+  "Education & Research",
+  "Science & Medicine",
+  "Nonprofit & Social Impact",
+  "Real Estate & Infrastructure",
+  "Arts & Culture",
+  "Books & Writing",
+  "Food & Hospitality",
+  "Sports & Outdoors",
+  "Entrepreneurship",
+  "Sustainability",
 ];
+const OTHER_INTEREST = "Other";
+const MAX_INTERESTS = 12; // matches the API limit
 
 // Example traveler profiles.
 const TRAVELERS = [
@@ -171,6 +187,9 @@ const state = {
   name: "",
   headline: "",
   linkedin: false,
+  linkedinUrl: "",
+  linkedinOpen: false,
+  otherOpen: false,
   phone: false,
   interests: [],
   disclaimer: false,
@@ -207,6 +226,14 @@ const els = {
   phoneBtnLabel: $("phoneBtnLabel"),
   trustBadge: $("trustBadge"),
   interestChips: $("interestChips"),
+  linkedinField: $("linkedinField"),
+  linkedinInput: $("linkedinInput"),
+  linkedinSaveBtn: $("linkedinSaveBtn"),
+  linkedinStatus: $("linkedinStatus"),
+  otherInterestField: $("otherInterestField"),
+  otherInterestInput: $("otherInterestInput"),
+  otherInterestAdd: $("otherInterestAdd"),
+  otherInterestStatus: $("otherInterestStatus"),
   matchesHeading: $("matchesHeading"),
   matchesSub: $("matchesSub"),
   matchesEmpty: $("matchesEmpty"),
@@ -313,7 +340,7 @@ function getRankedMatches(airport) {
   const windowMins = state.window === "short" ? 50 : state.window === "long" ? 120 : 80;
 
   return rotated.map((t, idx) => {
-    const shared = t.interests.filter((i) => state.interests.includes(i));
+    const shared = t.interests.filter((i) => hasInterest(i));
     const gate = nearbyGate(state.gate, t.gateOffset);
     const walk = Math.max(1, Math.abs(t.gateOffset)) * 2;
     const overlap = Math.max(30, windowMins - idx * 5);
@@ -354,6 +381,54 @@ function setMode(mode) {
   render();
 }
 
+function hasInterest(interest) {
+  const key = String(interest || "").trim().toLowerCase();
+  return state.interests.some((i) => String(i).trim().toLowerCase() === key);
+}
+
+// Accepts linkedin.com/in/name, https://www.linkedin.com/in/name, country subdomains,
+// @name, or a bare name, and normalizes to https://www.linkedin.com/in/<name>.
+function normalizeLinkedIn(raw) {
+  let s = String(raw || "").trim();
+  if (!s) return { empty: true };
+  s = s.replace(/^@/, "").trim();
+  let slug = null;
+  if (/linkedin\.com/i.test(s) || /^https?:\/\//i.test(s) || /\//.test(s)) {
+    let url;
+    try { url = new URL(/^https?:\/\//i.test(s) ? s : "https://" + s.replace(/^\/+/, "")); } catch { return { error: true }; }
+    const host = url.hostname.toLowerCase();
+    if (!(host === "linkedin.com" || host.endsWith(".linkedin.com"))) return { error: true };
+    const m = url.pathname.match(/^\/(?:in|pub)\/([^/]+)/i);
+    if (!m) return { error: true };
+    try { slug = decodeURIComponent(m[1]); } catch { slug = m[1]; }
+  } else {
+    slug = s;
+  }
+  slug = String(slug || "").trim().replace(/\/+$/, "");
+  if (!slug || slug.length > 100 || /[\s/?#@:]/.test(slug) || !/[\p{L}\p{N}]/u.test(slug)) return { error: true };
+  return { url: "https://www.linkedin.com/in/" + encodeURIComponent(slug).replace(/%2D/gi, "-"), slug };
+}
+
+function linkedinSlug(url) {
+  const r = normalizeLinkedIn(url);
+  return r.url ? r.slug : "";
+}
+
+function setLinkedinStatus(html, kind) {
+  els.linkedinStatus.innerHTML = html;
+  els.linkedinStatus.classList.toggle("error", kind === "error");
+  els.linkedinStatus.classList.toggle("ok", kind === "ok");
+}
+
+function showSavedLinkedIn() {
+  if (state.linkedinUrl) {
+    setLinkedinStatus('✓ Saved: <a href="' + escapeHtml(state.linkedinUrl) + '" target="_blank" rel="noopener noreferrer">linkedin.com/in/' + escapeHtml(linkedinSlug(state.linkedinUrl)) + "</a>" +
+      (state.user ? "" : " · Sign in with email to share it with travelers you match with."), "ok");
+  } else {
+    setLinkedinStatus("Paste your profile link or type your LinkedIn name. Travelers you match with can open it from your card.", "");
+  }
+}
+
 function initials(name) {
   return name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
 }
@@ -392,9 +467,14 @@ function render() {
   }
 
   // Step 2
-  els.linkedinBtn.classList.toggle("verified", state.linkedin);
-  els.linkedinBtn.setAttribute("aria-pressed", String(state.linkedin));
-  els.linkedinBtnLabel.textContent = state.linkedin ? "✓ LinkedIn Verified" : "Continue with LinkedIn";
+  const hasLinkedIn = !!state.linkedinUrl;
+  state.linkedin = hasLinkedIn;
+  els.linkedinBtn.classList.toggle("verified", hasLinkedIn);
+  els.linkedinBtn.setAttribute("aria-pressed", String(state.linkedinOpen || hasLinkedIn));
+  els.linkedinBtn.setAttribute("aria-expanded", String(state.linkedinOpen));
+  els.linkedinBtn.setAttribute("aria-controls", "linkedinField");
+  els.linkedinBtnLabel.textContent = hasLinkedIn ? "✓ LinkedIn Added" : "Add LinkedIn (Optional)";
+  els.linkedinField.classList.toggle("hidden", !(state.linkedinOpen || hasLinkedIn));
 
   els.phoneBtn.classList.toggle("verified", state.phone);
   els.phoneBtn.setAttribute("aria-pressed", String(state.phone));
@@ -402,10 +482,10 @@ function render() {
 
   if (state.linkedin && state.phone) {
     els.trustBadge.className = "badge badge-success";
-    els.trustBadge.textContent = "LinkedIn + Phone Verified";
+    els.trustBadge.textContent = "LinkedIn Added · Phone Badge";
   } else if (state.linkedin) {
     els.trustBadge.className = "badge badge-accent";
-    els.trustBadge.textContent = "LinkedIn Verified";
+    els.trustBadge.textContent = "LinkedIn Added";
   } else if (state.phone) {
     els.trustBadge.className = "badge badge-accent";
     els.trustBadge.textContent = "Phone Verified";
@@ -417,21 +497,46 @@ function render() {
   renderAccount(ready ? airport : null);
 
   els.interestChips.innerHTML = "";
-  ALL_INTERESTS.forEach((interest) => {
+  const custom = state.interests.filter((i) => !ALL_INTERESTS.some((a) => a.toLowerCase() === String(i).toLowerCase()));
+  const makeChip = (interest, active, isCustom) => {
     const btn = document.createElement("button");
     btn.type = "button";
-    const active = state.interests.includes(interest);
-    btn.className = "chip" + (active ? " active" : "");
+    btn.className = "chip" + (active ? " active" : "") + (isCustom ? " chip-custom" : "");
     btn.textContent = interest;
     btn.setAttribute("aria-pressed", String(active));
+    if (isCustom) btn.setAttribute("aria-label", "Remove custom interest " + interest);
     btn.onclick = () => {
-      state.interests = active
-        ? state.interests.filter((x) => x !== interest)
-        : [...state.interests, interest];
+      if (active) {
+        state.interests = state.interests.filter((x) => String(x).toLowerCase() !== String(interest).toLowerCase());
+      } else if (state.interests.length >= MAX_INTERESTS) {
+        state.otherOpen = true;
+        render();
+        setOtherStatus("You can pick up to " + MAX_INTERESTS + " interests. Remove one to add another.", "error");
+        return;
+      } else {
+        state.interests = [...state.interests, interest];
+      }
       render();
     };
     els.interestChips.appendChild(btn);
-  });
+  };
+  ALL_INTERESTS.forEach((interest) => makeChip(interest, hasInterest(interest), false));
+  custom.forEach((interest) => makeChip(interest, true, true));
+  const otherBtn = document.createElement("button");
+  otherBtn.type = "button";
+  const otherOn = state.otherOpen || custom.length > 0;
+  otherBtn.className = "chip chip-other" + (otherOn ? " active" : "");
+  otherBtn.textContent = "+ Other";
+  otherBtn.setAttribute("aria-pressed", String(state.otherOpen));
+  otherBtn.setAttribute("aria-expanded", String(state.otherOpen));
+  otherBtn.setAttribute("aria-controls", "otherInterestField");
+  otherBtn.onclick = () => {
+    state.otherOpen = !state.otherOpen;
+    render();
+    if (state.otherOpen) els.otherInterestInput.focus();
+  };
+  els.interestChips.appendChild(otherBtn);
+  els.otherInterestField.classList.toggle("hidden", !state.otherOpen);
 
   // Step 3
   els.matchesEmpty.classList.toggle("hidden", !!ready);
@@ -486,6 +591,9 @@ function render() {
           ? "Planning to be at <strong>" + escapeHtml(airport.code) + "</strong> on <strong>" + escapeHtml(formatTravelDate(m.travelDate)) + "</strong>"
           : "<strong>" + m.overlap + " min</strong> layover overlap") + (m.live ? " · Signed in with email" : " · " + escapeHtml(m.verified) + " verified") + "</span>" +
       "</div>" +
+      (m.linkedinUrl
+        ? '<a class="match-linkedin" href="' + escapeHtml(m.linkedinUrl) + '" target="_blank" rel="noopener noreferrer"><span class="li-icon" aria-hidden="true">in</span>View LinkedIn profile</a>'
+        : "") +
       '<div class="match-tags">' + tags + "</div>" +
       '<div class="match-actions">' +
         '<button type="button" class="btn ' + (sent ? "btn-done" : "btn-primary") + ' suggest-btn"' + (state.disclaimer ? "" : " disabled") + ">" +
@@ -568,7 +676,87 @@ els.gateInput.addEventListener("input", (e) => { state.gate = e.target.value; re
 els.windowSelect.addEventListener("change", (e) => { state.window = e.target.value; render(); });
 els.nameInput.addEventListener("input", (e) => { state.name = e.target.value; });
 els.headlineInput.addEventListener("input", (e) => { state.headline = e.target.value; });
-els.linkedinBtn.addEventListener("click", () => { state.linkedin = !state.linkedin; render(); });
+els.linkedinBtn.addEventListener("click", () => {
+  state.linkedinOpen = !(state.linkedinOpen || state.linkedinUrl);
+  if (state.linkedinUrl) state.linkedinOpen = true;
+  render();
+  if (state.linkedinOpen) {
+    els.linkedinInput.focus();
+    els.linkedinField.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+});
+
+async function saveLinkedIn() {
+  const raw = els.linkedinInput.value;
+  const result = normalizeLinkedIn(raw);
+  if (result.error) {
+    setLinkedinStatus("That doesn't look like a LinkedIn profile. Try linkedin.com/in/your-name or just your LinkedIn name.", "error");
+    els.linkedinInput.focus();
+    return;
+  }
+  state.linkedinUrl = result.empty ? "" : result.url;
+  els.linkedinInput.value = state.linkedinUrl ? "linkedin.com/in/" + linkedinSlug(state.linkedinUrl) : "";
+  try { localStorage.setItem("meetport_linkedin", state.linkedinUrl); } catch {}
+  showSavedLinkedIn();
+  render();
+  if (state.user) {
+    try {
+      const d = await api("/api/auth/email", {
+        method: "POST",
+        body: JSON.stringify({ email: state.user.email, linkedin_url: state.linkedinUrl }),
+      });
+      if (d.token) {
+        state.token = d.token;
+        try { localStorage.setItem(TOKEN_KEY, d.token); } catch {}
+      }
+      if (d.user) state.user = d.user;
+      if (state.linkedinUrl) setLinkedinStatus('✓ Saved to your profile: <a href="' + escapeHtml(state.linkedinUrl) + '" target="_blank" rel="noopener noreferrer">linkedin.com/in/' + escapeHtml(linkedinSlug(state.linkedinUrl)) + "</a>", "ok");
+      else setLinkedinStatus("LinkedIn removed from your profile.", "");
+    } catch (e) {
+      setLinkedinStatus(e.message || "Couldn't save your LinkedIn right now. Please try again.", "error");
+    }
+  }
+  render();
+}
+els.linkedinSaveBtn.addEventListener("click", saveLinkedIn);
+els.linkedinInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); saveLinkedIn(); } });
+els.linkedinInput.addEventListener("blur", () => {
+  const result = normalizeLinkedIn(els.linkedinInput.value);
+  if (result.url && result.url !== state.linkedinUrl) saveLinkedIn();
+});
+
+function setOtherStatus(text, kind) {
+  els.otherInterestStatus.textContent = text;
+  els.otherInterestStatus.classList.toggle("error", kind === "error");
+}
+
+function addOtherInterest() {
+  const value = els.otherInterestInput.value.replace(/\s+/g, " ").trim().slice(0, 40);
+  if (!value) {
+    setOtherStatus("Type an interest first, then tap Add.", "error");
+    els.otherInterestInput.focus();
+    return;
+  }
+  if (/^other$/i.test(value)) {
+    setOtherStatus("Please type the interest itself.", "error");
+    return;
+  }
+  const known = ALL_INTERESTS.find((a) => a.toLowerCase() === value.toLowerCase());
+  const label = known || value;
+  if (hasInterest(label)) {
+    setOtherStatus('"' + label + '" is already selected.', "");
+  } else if (state.interests.length >= MAX_INTERESTS) {
+    setOtherStatus("You can pick up to " + MAX_INTERESTS + " interests. Remove one to add another.", "error");
+    return;
+  } else {
+    state.interests = [...state.interests, label];
+    setOtherStatus('Added "' + label + '". Add another, or tap it above to remove it.', "");
+  }
+  els.otherInterestInput.value = "";
+  render();
+  els.otherInterestInput.focus();
+}
+
 els.phoneBtn.addEventListener("click", () => { state.phone = !state.phone; render(); });
 els.disclaimerToggle.addEventListener("change", (e) => { state.disclaimer = e.target.checked; render(); });
 
@@ -648,7 +836,7 @@ function renderAccount(airport) {
 
 function liveToMatch(t, idx) {
   const interests = Array.isArray(t.interests) ? t.interests : [];
-  const shared = interests.filter((i) => state.interests.includes(i));
+  const shared = interests.filter((i) => hasInterest(i));
   const windowMins = state.window === "short" ? 50 : state.window === "long" ? 120 : 80;
   const score = Math.min(98, 70 + shared.length * 9);
   const first = (t.name || "there").split(" ")[0];
@@ -659,6 +847,7 @@ function liveToMatch(t, idx) {
     travelDate: t.travel_date || "",
     userId: t.id,
     live: true,
+    linkedinUrl: normalizeLinkedIn(t.linkedin_url).url || "",
     name: t.name || "Traveler",
     role: t.headline || "Traveler",
     org: "",
@@ -747,6 +936,7 @@ async function signInWithEmail() {
         name: state.name.trim() || undefined,
         headline: state.headline.trim() || undefined,
         interests: state.interests,
+        linkedin_url: state.linkedinUrl || undefined,
       }),
     });
     state.token = data.token;
@@ -793,6 +983,14 @@ async function refreshMe() {
       if (!state.name && state.user.name) { state.name = state.user.name; els.nameInput.value = state.user.name; }
       if (!state.headline && state.user.headline) { state.headline = state.user.headline; els.headlineInput.value = state.user.headline; }
       if (!state.interests.length && Array.isArray(state.user.interests)) state.interests = state.user.interests.slice();
+      if (!state.linkedinUrl && state.user.linkedin_url) {
+        const li = normalizeLinkedIn(state.user.linkedin_url);
+        if (li.url) {
+          state.linkedinUrl = li.url;
+          els.linkedinInput.value = "linkedin.com/in/" + li.slug;
+          showSavedLinkedIn();
+        }
+      }
     }
     (state.hellos.sent || []).forEach((h) => state.sentIds.add("live-" + h.to_user_id));
   } catch (e) {
@@ -825,6 +1023,7 @@ async function goLive() {
         name: state.name.trim() || undefined,
         headline: state.headline.trim() || undefined,
         interests: state.interests,
+        linkedin_url: state.linkedinUrl,
       }),
     }).then((d) => {
       // Re-signing creates a fresh session; keep the newest token.
@@ -907,6 +1106,19 @@ function renderHellos() {
     ? sent.map((h) => helloItem(h, "To", h.to_name, h.to_headline)).join("")
     : '<li class="muted">No hellos sent yet.</li>';
 }
+
+els.otherInterestAdd.addEventListener("click", addOtherInterest);
+els.otherInterestInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addOtherInterest(); } });
+
+try {
+  const savedLi = localStorage.getItem("meetport_linkedin");
+  const li = normalizeLinkedIn(savedLi);
+  if (li.url) {
+    state.linkedinUrl = li.url;
+    els.linkedinInput.value = "linkedin.com/in/" + li.slug;
+    showSavedLinkedIn();
+  }
+} catch {}
 
 els.emailSigninBtn.addEventListener("click", signInWithEmail);
 els.emailInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); signInWithEmail(); } });
