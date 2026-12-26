@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meetport — Global Airport Layover Networking</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">✈</span>
+        <div>
+          <h1>Meetport</h1>
+          <p class="tagline">Global airport layover networking — any airport, any gate</p>
+        </div>
+      </div>
+      <div id="trustBadge" class="badge badge-success">LinkedIn + Phone Verified</div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="banner banner-info">
+      <strong>Interactive Global Prototype (Sample Traveler Pool):</strong>
+      Works for any airport worldwide. LinkedIn OAuth and optional SMS phone verification are simulated here for preview; no passwords or real phone numbers are collected.
+    </section>
+
+    <div class="grid-two">
+      <section class="card">
+        <h2>1. Your Global Flight &amp; Layover</h2>
+        <p class="muted">Pick a featured international hub or enter any 3-letter IATA airport code.</p>
+
+        <div class="segmented" role="tablist" aria-label="Airport selection mode">
+          <button type="button" id="modePreset" class="seg-btn active">Global Hub Directory</button>
+          <button type="button" id="modeCustom" class="seg-btn">Any IATA Code</button>
+        </div>
+
+        <div class="form-grid">
+          <div id="presetWrap" class="field">
+            <label for="hubSelect">Airport (Worldwide)</label>
+            <select id="hubSelect"></select>
+          </div>
+          <div id="customWrap" class="field hidden">
+            <label for="customAirport">Any IATA Airport Code</label>
+            <input id="customAirport" type="text" maxlength="4" value="CDG" placeholder="e.g., CDG, DOH, ORD, SYD" />
+          </div>
+          <div class="field">
+            <label for="flightInput">Flight Number</label>
+            <input id="flightInput" type="text" value="TK 8" placeholder="e.g., TK 8, UA 918, EK 232" />
+          </div>
+          <div class="field">
+            <label for="gateInput">Gate / Concourse</label>
+            <input id="gateInput" type="text" value="B42" placeholder="e.g., B42, T5-A18, G4" />
+          </div>
+          <div class="field">
+            <label for="windowSelect">Layover Window</label>
+            <select id="windowSelect">
+              <option value="short">45–90 min</option>
+              <option value="medium" selected>90–180 min</option>
+              <option value="long">3+ hours</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="airportSummary" class="summary-strip"></div>
+      </section>
+
+      <section class="card">
+        <h2>2. Profile &amp; Verification</h2>
+        <p class="muted">Real-name professional identity via LinkedIn OAuth plus optional SMS phone verification.</p>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="nameInput">Display Name</label>
+            <input id="nameInput" type="text" value="Ayoob" placeholder="Your name" />
+          </div>
+          <div class="field">
+            <label for="headlineInput">Professional Headline</label>
+            <input id="headlineInput" type="text" value="Global Health Executive &amp; Investor" placeholder="Role and focus" />
+          </div>
+        </div>
+
+        <div class="verify-row">
+          <label class="toggle-item">
+            <input type="checkbox" id="linkedinToggle" checked />
+            <span>LinkedIn OAuth Connected <small>(concept preview)</small></span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" id="phoneToggle" checked />
+            <span>Optional Phone Verified <small>(concept preview)</small></span>
+          </label>
+        </div>
+
+        <div class="field">
+          <label>Interests (click to re-rank matches)</label>
+          <div id="interestChips" class="chips"></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="section-head">
+        <div>
+          <h2 id="matchesHeading">3. Compatible Travelers at IAD</h2>
+          <p class="muted">Top 3 travelers ranked by gate proximity, overlapping layover window, shared interests, and verification.</p>
+        </div>
+      </div>
+
+      <div id="disclaimerGateWarn" class="banner banner-warn hidden">
+        <strong>Safety acknowledgment required:</strong> Confirm the public post-security airport rules below to enable one-tap coffee suggestions.
+      </div>
+
+      <div id="matchesGrid" class="matches-grid"></div>
+    </section>
+
+    <section id="icebreakerPanel" class="card icebreaker-card">
+      <div class="section-head">
+        <div>
+          <h2>4. One-Tap Coffee Suggestion &amp; Icebreaker</h2>
+          <p id="icebreakerSub" class="muted"></p>
+        </div>
+        <span id="inviteStatusBadge" class="badge badge-neutral">Ready to send</span>
+      </div>
+
+      <div id="icebreakerMeta" class="meta-grid"></div>
+      <blockquote id="icebreakerQuote" class="quote"></blockquote>
+
+      <div class="actions-row">
+        <button type="button" id="swapPromptBtn" class="btn btn-secondary">Swap Icebreaker Prompt</button>
+        <button type="button" id="sendInviteBtn" class="btn btn-primary">Send One-Tap Coffee Suggestion</button>
+      </div>
+    </section>
+
+    <section class="card safety-card">
+      <h2>5. Airport Safety, Security &amp; Liability Disclaimer</h2>
+      <div class="banner banner-warn">
+        <strong>Public Post-Security Areas Only:</strong>
+        All Meetport meetups must happen strictly in public, post-security airport areas (gates, concourse seating, airside cafes). Meetport facilitates introductions only and is not responsible for in-person interactions, missed flights, or personal property. Users must follow all airport authority, aviation security (TSA or local equivalent), and airline rules at all times.
+      </div>
+      <ul class="safety-list">
+        <li>Stay airside in visible, public post-security spaces — never exit security or enter restricted areas for a meetup.</li>
+        <li>Keep luggage and travel documents with you at all times and monitor boarding calls.</li>
+        <li>LinkedIn OAuth and optional phone verification confirm account ownership only and do not constitute background checks.</li>
+      </ul>
+      <label class="toggle-item consent-box">
+        <input type="checkbox" id="disclaimerToggle" checked />
+        <span>I understand all meetups happen in public post-security areas, Meetport is not liable for in-person interactions, and I will follow all airport rules.</span>
+      </label>
+    </section>
+  </main>
+
+  <footer class="footer container">
+    <p>Meetport Global Prototype · Built for worldwide airport layover networking</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
