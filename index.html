@@ -82,6 +82,11 @@
     </div>
   </section>
 
+  <div id="helloBanner" class="hello-banner hidden" role="status" aria-live="polite">
+    <button type="button" id="helloBannerBtn" class="hello-banner-btn"></button>
+    <button type="button" id="helloBannerClose" class="hello-banner-close" aria-label="Dismiss new hello notice">&times;</button>
+  </div>
+
   <main class="container">
     <!-- Step 1 -->
     <section class="card" aria-labelledby="step1Title">
@@ -227,6 +232,24 @@
         </div>
       </div>
 
+      <div id="hellosPanel" class="hellos-panel inbox-panel hidden" aria-labelledby="hellosTitle">
+        <div class="hellos-head">
+          <h3 id="hellosTitle">Incoming Hellos / Messages <span id="hellosBadge" class="hellos-badge hidden"></span></h3>
+          <button type="button" id="hellosRefreshBtn" class="link-btn hellos-refresh">Refresh</button>
+        </div>
+        <p class="fine-print hellos-live-note" id="hellosLiveNote">New hellos appear here automatically. You can reply right from each message.</p>
+        <div class="hellos-cols">
+          <div>
+            <h4>Received</h4>
+            <ul id="hellosReceived" class="hellos-list"></ul>
+          </div>
+          <div>
+            <h4>Sent</h4>
+            <ul id="hellosSent" class="hellos-list"></ul>
+          </div>
+        </div>
+      </div>
+
       <div id="matchFilters" class="match-filters hidden" role="group" aria-label="Show travelers">
         <button type="button" class="filter-pill" data-filter="all" aria-pressed="false">All</button>
         <button type="button" class="filter-pill active" data-filter="live" aria-pressed="true">Live Now</button>
@@ -243,19 +266,6 @@
 
       <div id="matchesGrid" class="matches-grid"></div>
 
-      <div id="hellosPanel" class="hellos-panel hidden">
-        <h3>Your Hellos</h3>
-        <div class="hellos-cols">
-          <div>
-            <h4>Received</h4>
-            <ul id="hellosReceived" class="hellos-list"></ul>
-          </div>
-          <div>
-            <h4>Sent</h4>
-            <ul id="hellosSent" class="hellos-list"></ul>
-          </div>
-        </div>
-      </div>
     </section>
 
     <!-- Safety -->

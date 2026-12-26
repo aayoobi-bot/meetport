@@ -201,6 +201,10 @@ const state = {
   liveByAirport: {},
   liveTotal: {},
   hellos: { sent: [], received: [] },
+  replyDrafts: {},
+  openReplies: new Set(),
+  replyStatus: {},
+  freshHelloIds: new Set(),
   liveLayover: null,
   signingIn: false,
   mode: "live", // "live" = at the airport now, "upcoming" = plan ahead
@@ -252,6 +256,12 @@ const els = {
   hellosPanel: $("hellosPanel"),
   hellosReceived: $("hellosReceived"),
   hellosSent: $("hellosSent"),
+  hellosBadge: $("hellosBadge"),
+  hellosRefreshBtn: $("hellosRefreshBtn"),
+  hellosLiveNote: $("hellosLiveNote"),
+  helloBanner: $("helloBanner"),
+  helloBannerBtn: $("helloBannerBtn"),
+  helloBannerClose: $("helloBannerClose"),
   modeLiveBtn: $("modeLiveBtn"),
   modeUpcomingBtn: $("modeUpcomingBtn"),
   modeHint: $("modeHint"),
@@ -964,6 +974,10 @@ async function signOut() {
   state.liveLayover = null;
   state.myLayovers = [];
   state.hellos = { sent: [], received: [] };
+  state.openReplies.clear();
+  state.replyDrafts = {};
+  state.replyStatus = {};
+  stopHelloPolling();
   try { localStorage.removeItem(TOKEN_KEY); } catch {}
   els.emailInput.value = "";
   setSigninStatus("Signed out. Sign in with email so nearby travelers can see you and say hello back.", false);
@@ -993,6 +1007,7 @@ async function refreshMe() {
       }
     }
     (state.hellos.sent || []).forEach((h) => state.sentIds.add("live-" + h.to_user_id));
+    if (state.token) startHelloPolling();
   } catch (e) {
     if (e.status === 401) {
       state.token = null;
@@ -1084,28 +1099,278 @@ async function sendHello(m, airport) {
   render();
 }
 
-function helloItem(h, who, name, headline) {
+// ---------------------------------------------------------------------------
+// Incoming Hellos / Messages inbox: prominent, auto-refreshing, with inline replies.
+// ---------------------------------------------------------------------------
+const SEEN_KEY_PREFIX = "meetport_seen_hellos_";
+const HELLO_POLL_MS = 5000;
+let helloPollTimer = null;
+let helloPollInFlight = false;
+let lastHellosSignature = null;
+let bannerDismissedIds = new Set();
+
+function seenKey() {
+  return SEEN_KEY_PREFIX + (state.user ? state.user.id : "anon");
+}
+function loadSeenHellos() {
+  try { return new Set(JSON.parse(localStorage.getItem(seenKey()) || "[]")); } catch { return new Set(); }
+}
+function saveSeenHellos(set) {
+  try { localStorage.setItem(seenKey(), JSON.stringify([...set].slice(-300))); } catch {}
+}
+function unseenReceived() {
+  const seen = loadSeenHellos();
+  return (state.hellos.received || []).filter((h) => !seen.has(h.id));
+}
+function markReceivedSeen() {
+  const rec = state.hellos.received || [];
+  if (!rec.length) return;
+  const seen = loadSeenHellos();
+  let changed = false;
+  rec.forEach((h) => { if (!seen.has(h.id)) { seen.add(h.id); changed = true; } });
+  if (changed) saveSeenHellos(seen);
+}
+function hellosSignature(h) {
+  const ids = (list) => (list || []).map((x) => x.id).join(",");
+  return ids(h && h.received) + "|" + ids(h && h.sent);
+}
+
+function helloTime(h) {
   const when = h.created_at ? new Date(h.created_at) : null;
-  const time = when && !isNaN(when) ? when.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+  return when && !isNaN(when) ? when.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+}
+
+function helloItem(h, who, name, headline) {
+  const time = helloTime(h);
   return "<li><strong>" + escapeHtml(who + " " + (name || "a traveler")) + "</strong> · " + escapeHtml(h.airport_code || "") +
-    (h.message ? '<span class="muted">“' + escapeHtml(h.message) + "”</span>" : "") +
-    (time ? '<span class="muted">' + escapeHtml(time) + "</span>" : "") +
-    (headline ? "" : "") + "</li>";
+    (h.message ? '<span class="muted hello-msg">“' + escapeHtml(h.message) + "”</span>" : "") +
+    (headline ? '<span class="muted">' + escapeHtml(headline) + "</span>" : "") +
+    (time ? '<span class="muted">' + escapeHtml(time) + "</span>" : "") + "</li>";
+}
+
+function receivedHelloItem(h, unseen) {
+  const time = helloTime(h);
+  const name = h.from_name || "a traveler";
+  const first = String(name).split(" ")[0];
+  const open = state.openReplies.has(h.id);
+  const draft = state.replyDrafts[h.id] || "";
+  const status = state.replyStatus[h.id] || "";
+  const fresh = unseen || state.freshHelloIds.has(h.id);
+  return '<li class="hello-received' + (fresh ? " hello-new" : "") + '" data-hello-id="' + escapeHtml(h.id) + '">' +
+    '<div class="hello-top"><strong>From ' + escapeHtml(name) + "</strong>" +
+      (fresh ? '<span class="hello-new-pill">New</span>' : "") +
+      '<span class="hello-where">' + escapeHtml(h.airport_code || "") + (time ? " · " + escapeHtml(time) : "") + "</span></div>" +
+    (h.from_headline ? '<span class="muted">' + escapeHtml(h.from_headline) + "</span>" : "") +
+    (h.message ? '<p class="hello-msg">“' + escapeHtml(h.message) + "”</p>" : "") +
+    '<div class="hello-reply-row">' +
+      '<button type="button" class="btn btn-secondary hello-reply-toggle" data-reply-toggle="' + escapeHtml(h.id) + '" aria-expanded="' + open + '">' +
+        (open ? "Cancel" : "Reply") + "</button>" +
+    "</div>" +
+    (open
+      ? '<div class="hello-reply-box">' +
+          '<label class="sr-only" for="reply-' + escapeHtml(h.id) + '">Reply to ' + escapeHtml(name) + "</label>" +
+          '<textarea id="reply-' + escapeHtml(h.id) + '" class="hello-reply-input" data-reply-input="' + escapeHtml(h.id) + '" rows="2" maxlength="500" placeholder="Write a reply to ' + escapeHtml(first) + '…">' + escapeHtml(draft) + "</textarea>" +
+          '<button type="button" class="btn btn-primary hello-reply-send" data-reply-send="' + escapeHtml(h.id) + '">Send Reply</button>' +
+        "</div>"
+      : "") +
+    (status ? '<p class="fine-print hello-reply-status" role="status">' + escapeHtml(status) + "</p>" : "") +
+  "</li>";
+}
+
+function renderHelloBanner(unseen) {
+  const visible = unseen.filter((h) => !bannerDismissedIds.has(h.id));
+  if (!state.user || !visible.length) {
+    els.helloBanner.classList.add("hidden");
+    return;
+  }
+  const latest = visible[0];
+  const who = latest.from_name || "A traveler";
+  els.helloBannerBtn.textContent = visible.length === 1
+    ? "✉ New hello from " + who + (latest.airport_code ? " at " + latest.airport_code : "") + " — tap to read & reply"
+    : "✉ " + visible.length + " new hellos, latest from " + who + " — tap to read & reply";
+  els.helloBanner.classList.remove("hidden");
+}
+
+function captureReplyFocus() {
+  const a = document.activeElement;
+  if (a && a.dataset && a.dataset.replyInput) {
+    return { id: a.dataset.replyInput, start: a.selectionStart, end: a.selectionEnd };
+  }
+  return null;
+}
+function restoreReplyFocus(f) {
+  if (!f) return;
+  const el = els.hellosReceived.querySelector('[data-reply-input="' + CSS.escape(f.id) + '"]');
+  if (el) {
+    el.focus({ preventScroll: true });
+    try { el.setSelectionRange(f.start, f.end); } catch {}
+  }
 }
 
 function renderHellos() {
   const signedIn = !!state.user;
-  els.hellosPanel.classList.toggle("hidden", !signedIn);
-  if (!signedIn) return;
   const rec = state.hellos.received || [];
   const sent = state.hellos.sent || [];
+  const show = signedIn && (rec.length > 0 || sent.length > 0);
+  els.hellosPanel.classList.toggle("hidden", !show);
+  if (!signedIn) {
+    els.helloBanner.classList.add("hidden");
+    return;
+  }
+  const unseen = unseenReceived();
+  const unseenIds = new Set(unseen.map((h) => h.id));
+  renderHelloBanner(unseen);
+  if (!show) return;
+  const focus = captureReplyFocus();
+  els.hellosBadge.textContent = unseen.length ? unseen.length + " new" : String(rec.length);
+  els.hellosBadge.classList.toggle("hidden", rec.length === 0);
+  els.hellosBadge.classList.toggle("is-new", unseen.length > 0);
+  els.hellosPanel.classList.toggle("has-new", unseen.length > 0);
   els.hellosReceived.innerHTML = rec.length
-    ? rec.map((h) => helloItem(h, "From", h.from_name, h.from_headline)).join("")
-    : '<li class="muted">No hellos yet.</li>';
+    ? rec.map((h) => receivedHelloItem(h, unseenIds.has(h.id))).join("")
+    : '<li class="muted">No hellos received yet.</li>';
   els.hellosSent.innerHTML = sent.length
     ? sent.map((h) => helloItem(h, "To", h.to_name, h.to_headline)).join("")
     : '<li class="muted">No hellos sent yet.</li>';
+  restoreReplyFocus(focus);
+  lastHellosSignature = hellosSignature(state.hellos);
 }
+
+function scrollToInbox(markSeen) {
+  els.hellosPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (markSeen) {
+    markReceivedSeen();
+    renderHellos();
+  }
+}
+
+async function pollHellos(manual) {
+  if (!state.token || helloPollInFlight) return;
+  if (document.hidden && !manual) return;
+  helloPollInFlight = true;
+  if (manual && els.hellosRefreshBtn) els.hellosRefreshBtn.textContent = "Refreshing…";
+  try {
+    const data = await api("/api/me");
+    const next = data.hellos || { sent: [], received: [] };
+    const before = new Set((state.hellos.received || []).map((h) => h.id));
+    const arrived = (next.received || []).filter((h) => !before.has(h.id));
+    const changed = hellosSignature(next) !== hellosSignature(state.hellos);
+    state.hellos = next;
+    if (!state.user && data.user) state.user = data.user;
+    arrived.forEach((h) => state.freshHelloIds.add(h.id));
+    if (changed || manual) renderHellos();
+    if (arrived.length && els.hellosLiveNote) {
+      els.hellosLiveNote.textContent = "New hello from " + (arrived[0].from_name || "a traveler") + " just arrived.";
+    }
+  } catch (e) {
+    if (e.status === 401) {
+      state.token = null;
+      state.user = null;
+      try { localStorage.removeItem(TOKEN_KEY); } catch {}
+      stopHelloPolling();
+      render();
+    }
+  } finally {
+    helloPollInFlight = false;
+    if (els.hellosRefreshBtn) els.hellosRefreshBtn.textContent = "Refresh";
+  }
+}
+
+function startHelloPolling() {
+  if (helloPollTimer) return;
+  helloPollTimer = setInterval(() => pollHellos(false), HELLO_POLL_MS);
+}
+function stopHelloPolling() {
+  clearInterval(helloPollTimer);
+  helloPollTimer = null;
+}
+
+async function sendReply(helloId) {
+  const h = (state.hellos.received || []).find((x) => x.id === helloId);
+  if (!h || !state.user) return;
+  const input = els.hellosReceived.querySelector('[data-reply-input="' + CSS.escape(helloId) + '"]');
+  const text = ((input ? input.value : state.replyDrafts[helloId]) || "").trim();
+  if (!text) {
+    state.replyStatus[helloId] = "Please write a short reply first.";
+    renderHellos();
+    return;
+  }
+  if (!state.disclaimer) {
+    state.replyStatus[helloId] = "Please acknowledge the Airport Safety & Liability notice at the bottom of the page before replying.";
+    renderHellos();
+    return;
+  }
+  state.replyStatus[helloId] = "Sending…";
+  renderHellos();
+  try {
+    const res = await api("/api/hellos", {
+      method: "POST",
+      body: JSON.stringify({ to_user_id: h.from_user_id, airport_code: h.airport_code, message: text }),
+    });
+    if (res && res.duplicate) {
+      state.replyStatus[helloId] = "You already sent this exact message. Try adding something new.";
+    } else {
+      state.replyDrafts[helloId] = "";
+      state.openReplies.delete(helloId);
+      state.replyStatus[helloId] = "✓ Reply sent to " + String(h.from_name || "traveler").split(" ")[0] + ".";
+      markReceivedSeen();
+    }
+    await pollHellos(true);
+  } catch (e) {
+    state.replyStatus[helloId] = e.message || "Couldn't send your reply. Please try again.";
+  }
+  renderHellos();
+}
+
+els.hellosReceived.addEventListener("click", (e) => {
+  const toggle = e.target.closest("[data-reply-toggle]");
+  if (toggle) {
+    const id = toggle.dataset.replyToggle;
+    if (state.openReplies.has(id)) state.openReplies.delete(id);
+    else {
+      state.openReplies.add(id);
+      markReceivedSeen();
+    }
+    renderHellos();
+    const input = els.hellosReceived.querySelector('[data-reply-input="' + CSS.escape(id) + '"]');
+    if (input) input.focus();
+    return;
+  }
+  const send = e.target.closest("[data-reply-send]");
+  if (send) sendReply(send.dataset.replySend);
+});
+els.hellosReceived.addEventListener("input", (e) => {
+  const id = e.target.dataset && e.target.dataset.replyInput;
+  if (id) state.replyDrafts[id] = e.target.value;
+});
+els.hellosRefreshBtn.addEventListener("click", () => pollHellos(true));
+els.helloBannerBtn.addEventListener("click", () => scrollToInbox(true));
+els.helloBannerClose.addEventListener("click", () => {
+  unseenReceived().forEach((h) => bannerDismissedIds.add(h.id));
+  els.helloBanner.classList.add("hidden");
+});
+
+// Mark received hellos as seen once the inbox has been on screen for a moment.
+if ("IntersectionObserver" in window) {
+  let seenTimer = null;
+  const io = new IntersectionObserver((entries) => {
+    const vis = entries.some((en) => en.isIntersecting && en.intersectionRatio >= 0.5);
+    clearTimeout(seenTimer);
+    if (vis && state.user && unseenReceived().length) {
+      seenTimer = setTimeout(() => {
+        markReceivedSeen();
+        state.freshHelloIds.clear();
+        renderHellos();
+      }, 6000);
+    }
+  }, { threshold: [0.5] });
+  io.observe(els.hellosPanel);
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && state.token) pollHellos(false);
+});
+window.addEventListener("focus", () => { if (state.token) pollHellos(false); });
 
 els.otherInterestAdd.addEventListener("click", addOtherInterest);
 els.otherInterestInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addOtherInterest(); } });
@@ -1179,4 +1444,5 @@ els.matchFilters.addEventListener("click", (e) => {
 });
 
 try { state.token = localStorage.getItem(TOKEN_KEY); } catch {}
-if (state.token) refreshMe();
+if (state.token) refreshMe().then(() => { if (state.token) startHelloPolling(); });
+
