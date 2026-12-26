@@ -1,4 +1,4 @@
-// Meetport — global airport layover networking
+// MeetPort — global airport layover networking
 
 const AIRPORTS = [
   { code: "IAD", city: "Washington, D.C.", name: "Washington Dulles International" },
