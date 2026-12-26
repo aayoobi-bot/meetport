@@ -1,4 +1,4 @@
-// Meetport — global airport layover networking (early preview)
+// Meetport — global airport layover networking
 
 const AIRPORTS = [
   { code: "IAD", city: "Washington, D.C.", name: "Washington Dulles International" },
@@ -63,7 +63,7 @@ const ALL_INTERESTS = [
   "Global Affairs",
 ];
 
-// Example traveler profiles shown during the early preview.
+// Example traveler profiles.
 const TRAVELERS = [
   {
     id: "t1", name: "Sarah Miller", role: "Product Lead", org: "Northwind Software", gateOffset: 2, flight: "UA 857",
