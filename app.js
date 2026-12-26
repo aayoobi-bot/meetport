@@ -201,9 +201,8 @@ const state = {
   liveByAirport: {},
   liveTotal: {},
   hellos: { sent: [], received: [] },
-  replyDrafts: {},
-  openReplies: new Set(),
-  replyStatus: {},
+  threadDrafts: {},
+  threadStatus: {},
   freshHelloIds: new Set(),
   liveLayover: null,
   signingIn: false,
@@ -254,8 +253,7 @@ const els = {
   goLiveBtn: $("goLiveBtn"),
   goLiveStatus: $("goLiveStatus"),
   hellosPanel: $("hellosPanel"),
-  hellosReceived: $("hellosReceived"),
-  hellosSent: $("hellosSent"),
+  conversations: $("conversations"),
   hellosBadge: $("hellosBadge"),
   hellosRefreshBtn: $("hellosRefreshBtn"),
   hellosLiveNote: $("hellosLiveNote"),
@@ -979,9 +977,8 @@ async function signOut() {
   state.liveLayover = null;
   state.myLayovers = [];
   state.hellos = { sent: [], received: [] };
-  state.openReplies.clear();
-  state.replyDrafts = {};
-  state.replyStatus = {};
+  state.threadDrafts = {};
+  state.threadStatus = {};
   stopHelloPolling();
   try { localStorage.removeItem(TOKEN_KEY); } catch {}
   els.emailInput.value = "";
@@ -1145,41 +1142,80 @@ function helloTime(h) {
   return when && !isNaN(when) ? when.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
 }
 
-function helloItem(h, who, name, headline) {
-  const time = helloTime(h);
-  return "<li><strong>" + escapeHtml(who + " " + (name || "a traveler")) + "</strong> · " + escapeHtml(h.airport_code || "") +
-    (h.message ? '<span class="muted hello-msg">“' + escapeHtml(h.message) + "”</span>" : "") +
-    (headline ? '<span class="muted">' + escapeHtml(headline) + "</span>" : "") +
-    (time ? '<span class="muted">' + escapeHtml(time) + "</span>" : "") + "</li>";
+function helloClock(h) {
+  const when = h.created_at ? new Date(h.created_at) : null;
+  if (!when || isNaN(when)) return "";
+  const sameDay = when.toDateString() === new Date().toDateString();
+  const time = when.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return sameDay ? time : when.toLocaleDateString([], { month: "short", day: "numeric" }) + ", " + time;
 }
 
-function receivedHelloItem(h, unseen) {
-  const time = helloTime(h);
-  const name = h.from_name || "a traveler";
-  const first = String(name).split(" ")[0];
-  const open = state.openReplies.has(h.id);
-  const draft = state.replyDrafts[h.id] || "";
-  const status = state.replyStatus[h.id] || "";
-  const fresh = unseen || state.freshHelloIds.has(h.id);
-  return '<li class="hello-received' + (fresh ? " hello-new" : "") + '" data-hello-id="' + escapeHtml(h.id) + '">' +
-    '<div class="hello-top"><strong>From ' + escapeHtml(name) + "</strong>" +
-      (fresh ? '<span class="hello-new-pill">New</span>' : "") +
-      '<span class="hello-where">' + escapeHtml(h.airport_code || "") + (time ? " · " + escapeHtml(time) : "") + "</span></div>" +
-    (h.from_headline ? '<span class="muted">' + escapeHtml(h.from_headline) + "</span>" : "") +
-    (h.message ? '<p class="hello-msg">“' + escapeHtml(h.message) + "”</p>" : "") +
-    '<div class="hello-reply-row">' +
-      '<button type="button" class="btn btn-secondary hello-reply-toggle" data-reply-toggle="' + escapeHtml(h.id) + '" aria-expanded="' + open + '">' +
-        (open ? "Cancel" : "Reply") + "</button>" +
+// Group every sent and received hello with the same traveler into one conversation.
+function buildConversations() {
+  const map = new Map();
+  const touch = (id, name, headline) => {
+    if (!map.has(id)) map.set(id, { id, name: name || "", headline: headline || "", airports: [], messages: [] });
+    const c = map.get(id);
+    if (!c.name && name) c.name = name;
+    if (!c.headline && headline) c.headline = headline;
+    return c;
+  };
+  (state.hellos.received || []).forEach((h) => {
+    const c = touch(h.from_user_id, h.from_name, h.from_headline);
+    c.messages.push({ id: h.id, mine: false, message: h.message, created_at: h.created_at, airport_code: h.airport_code });
+    if (h.airport_code) c.airports.push(h.airport_code);
+  });
+  (state.hellos.sent || []).forEach((h) => {
+    const c = touch(h.to_user_id, h.to_name, h.to_headline);
+    c.messages.push({ id: h.id, mine: true, message: h.message, created_at: h.created_at, airport_code: h.airport_code });
+    if (h.airport_code) c.airports.push(h.airport_code);
+  });
+  const list = [...map.values()];
+  list.forEach((c) => {
+    c.messages.sort((a, b) => String(a.created_at || "").localeCompare(String(b.created_at || "")) || String(a.id).localeCompare(String(b.id)));
+    const last = c.messages[c.messages.length - 1];
+    c.lastAt = last ? String(last.created_at || "") : "";
+    c.airport = (last && last.airport_code) || c.airports[0] || "";
+    if (!c.name) c.name = "a traveler";
+  });
+  // Most recently active conversation first.
+  return list.sort((a, b) => b.lastAt.localeCompare(a.lastAt));
+}
+
+function chatBubble(m, unseenIds) {
+  const fresh = !m.mine && (unseenIds.has(m.id) || state.freshHelloIds.has(m.id));
+  const clock = helloClock(m);
+  return '<div class="chat-row ' + (m.mine ? "chat-mine" : "chat-theirs") + '">' +
+    '<div class="chat-bubble' + (fresh ? " chat-new" : "") + '">' +
+      (m.message ? escapeHtml(m.message) : '<em>' + (m.mine ? "You said hello" : "Said hello") + "</em>") +
     "</div>" +
-    (open
-      ? '<div class="hello-reply-box">' +
-          '<label class="sr-only" for="reply-' + escapeHtml(h.id) + '">Reply to ' + escapeHtml(name) + "</label>" +
-          '<textarea id="reply-' + escapeHtml(h.id) + '" class="hello-reply-input" data-reply-input="' + escapeHtml(h.id) + '" rows="2" maxlength="500" placeholder="Write a reply to ' + escapeHtml(first) + '…">' + escapeHtml(draft) + "</textarea>" +
-          '<button type="button" class="btn btn-primary hello-reply-send" data-reply-send="' + escapeHtml(h.id) + '">Send Reply</button>' +
-        "</div>"
-      : "") +
-    (status ? '<p class="fine-print hello-reply-status" role="status">' + escapeHtml(status) + "</p>" : "") +
-  "</li>";
+    '<span class="chat-time">' + (m.mine ? "You" : "") + (m.mine && clock ? " · " : "") + escapeHtml(clock) + (fresh ? " · New" : "") + "</span>" +
+  "</div>";
+}
+
+function conversationCard(c, unseenIds) {
+  const key = String(c.id);
+  const first = String(c.name).split(" ")[0];
+  const hasNew = c.messages.some((m) => !m.mine && (unseenIds.has(m.id) || state.freshHelloIds.has(m.id)));
+  const draft = state.threadDrafts[key] || "";
+  const status = state.threadStatus[key] || "";
+  return '<article class="conversation' + (hasNew ? " has-new" : "") + '" data-conversation="' + escapeHtml(key) + '">' +
+    '<header class="conversation-head">' +
+      '<div class="conversation-avatar" aria-hidden="true">' + escapeHtml(initials(c.name)) + "</div>" +
+      "<div><h4>Conversation with " + escapeHtml(c.name) + (c.airport ? " · " + escapeHtml(c.airport) : "") +
+        (hasNew ? ' <span class="hello-new-pill">New</span>' : "") + "</h4>" +
+        (c.headline ? '<span class="muted">' + escapeHtml(c.headline) + "</span>" : "") + "</div>" +
+    "</header>" +
+    '<div class="chat-thread" data-thread="' + escapeHtml(key) + '">' +
+      c.messages.map((m) => chatBubble(m, unseenIds)).join("") +
+    "</div>" +
+    '<form class="chat-reply" data-thread-form="' + escapeHtml(key) + '">' +
+      '<label class="sr-only" for="thread-' + escapeHtml(key) + '">Message ' + escapeHtml(first) + "</label>" +
+      '<input type="text" id="thread-' + escapeHtml(key) + '" class="chat-reply-input" data-thread-input="' + escapeHtml(key) + '" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="Type a message..." value="' + escapeHtml(draft) + '" />' +
+      '<button type="submit" class="btn btn-primary chat-reply-send">Send</button>' +
+    "</form>" +
+    (status ? '<p class="fine-print chat-reply-status" role="status">' + escapeHtml(status) + "</p>" : "") +
+  "</article>";
 }
 
 function renderHelloBanner(unseen) {
@@ -1191,21 +1227,21 @@ function renderHelloBanner(unseen) {
   const latest = visible[0];
   const who = latest.from_name || "A traveler";
   els.helloBannerBtn.textContent = visible.length === 1
-    ? "✉ New hello from " + who + (latest.airport_code ? " at " + latest.airport_code : "") + " — tap to read & reply"
-    : "✉ " + visible.length + " new hellos, latest from " + who + " — tap to read & reply";
+    ? "✉ New message from " + who + (latest.airport_code ? " at " + latest.airport_code : "") + " — tap to read & reply"
+    : "✉ " + visible.length + " new messages, latest from " + who + " — tap to read & reply";
   els.helloBanner.classList.remove("hidden");
 }
 
 function captureReplyFocus() {
   const a = document.activeElement;
-  if (a && a.dataset && a.dataset.replyInput) {
-    return { id: a.dataset.replyInput, start: a.selectionStart, end: a.selectionEnd };
+  if (a && a.dataset && a.dataset.threadInput) {
+    return { id: a.dataset.threadInput, start: a.selectionStart, end: a.selectionEnd };
   }
   return null;
 }
 function restoreReplyFocus(f) {
-  if (!f) return;
-  const el = els.hellosReceived.querySelector('[data-reply-input="' + CSS.escape(f.id) + '"]');
+  if (!f || !els.conversations) return;
+  const el = els.conversations.querySelector('[data-thread-input="' + CSS.escape(f.id) + '"]');
   if (el) {
     el.focus({ preventScroll: true });
     try { el.setSelectionRange(f.start, f.end); } catch {}
@@ -1227,16 +1263,14 @@ function renderHellos() {
   renderHelloBanner(unseen);
   if (!show) return;
   const focus = captureReplyFocus();
-  els.hellosBadge.textContent = unseen.length ? unseen.length + " new" : String(rec.length);
-  els.hellosBadge.classList.toggle("hidden", rec.length === 0);
+  const conversations = buildConversations();
+  els.hellosBadge.textContent = unseen.length ? unseen.length + " new" : String(conversations.length);
+  els.hellosBadge.classList.toggle("hidden", conversations.length === 0);
   els.hellosBadge.classList.toggle("is-new", unseen.length > 0);
   els.hellosPanel.classList.toggle("has-new", unseen.length > 0);
-  els.hellosReceived.innerHTML = rec.length
-    ? rec.map((h) => receivedHelloItem(h, unseenIds.has(h.id))).join("")
-    : '<li class="muted">No hellos received yet.</li>';
-  els.hellosSent.innerHTML = sent.length
-    ? sent.map((h) => helloItem(h, "To", h.to_name, h.to_headline)).join("")
-    : '<li class="muted">No hellos sent yet.</li>';
+  els.conversations.innerHTML = conversations.map((c) => conversationCard(c, unseenIds)).join("");
+  // Keep each thread scrolled to its newest message at the bottom.
+  els.conversations.querySelectorAll(".chat-thread").forEach((t) => { t.scrollTop = t.scrollHeight; });
   restoreReplyFocus(focus);
   lastHellosSignature = hellosSignature(state.hellos);
 }
@@ -1290,63 +1324,53 @@ function stopHelloPolling() {
   helloPollTimer = null;
 }
 
-async function sendReply(helloId) {
-  const h = (state.hellos.received || []).find((x) => x.id === helloId);
-  if (!h || !state.user) return;
-  const input = els.hellosReceived.querySelector('[data-reply-input="' + CSS.escape(helloId) + '"]');
-  const text = ((input ? input.value : state.replyDrafts[helloId]) || "").trim();
+async function sendThreadMessage(key) {
+  if (!state.user) return;
+  const conv = buildConversations().find((c) => String(c.id) === String(key));
+  if (!conv) return;
+  const input = els.conversations.querySelector('[data-thread-input="' + CSS.escape(key) + '"]');
+  const text = ((input ? input.value : state.threadDrafts[key]) || "").trim();
+  const first = String(conv.name).split(" ")[0];
   if (!text) {
-    state.replyStatus[helloId] = "Please write a short reply first.";
+    state.threadStatus[key] = "Type a message first.";
     renderHellos();
     return;
   }
   if (!state.disclaimer) {
-    state.replyStatus[helloId] = "Please acknowledge the Airport Safety & Liability notice at the bottom of the page before replying.";
+    state.threadStatus[key] = "Please acknowledge the Airport Safety & Liability notice at the bottom of the page before sending.";
     renderHellos();
     return;
   }
-  state.replyStatus[helloId] = "Sending…";
+  state.threadStatus[key] = "Sending…";
   renderHellos();
   try {
     const res = await api("/api/hellos", {
       method: "POST",
-      body: JSON.stringify({ to_user_id: h.from_user_id, airport_code: h.airport_code, message: text }),
+      body: JSON.stringify({ to_user_id: conv.id, airport_code: conv.airport, message: text }),
     });
     if (res && res.duplicate) {
-      state.replyStatus[helloId] = "You already sent this exact message. Try adding something new.";
+      state.threadStatus[key] = "You already sent this exact message. Try adding something new.";
     } else {
-      state.replyDrafts[helloId] = "";
-      state.openReplies.delete(helloId);
-      state.replyStatus[helloId] = "✓ Reply sent to " + String(h.from_name || "traveler").split(" ")[0] + ".";
+      state.threadDrafts[key] = "";
+      state.threadStatus[key] = "";
       markReceivedSeen();
     }
     await pollHellos(true);
   } catch (e) {
-    state.replyStatus[helloId] = e.message || "Couldn't send your reply. Please try again.";
+    state.threadStatus[key] = e.message || "Couldn't send your message to " + first + ". Please try again.";
   }
   renderHellos();
 }
 
-els.hellosReceived.addEventListener("click", (e) => {
-  const toggle = e.target.closest("[data-reply-toggle]");
-  if (toggle) {
-    const id = toggle.dataset.replyToggle;
-    if (state.openReplies.has(id)) state.openReplies.delete(id);
-    else {
-      state.openReplies.add(id);
-      markReceivedSeen();
-    }
-    renderHellos();
-    const input = els.hellosReceived.querySelector('[data-reply-input="' + CSS.escape(id) + '"]');
-    if (input) input.focus();
-    return;
-  }
-  const send = e.target.closest("[data-reply-send]");
-  if (send) sendReply(send.dataset.replySend);
+els.conversations.addEventListener("submit", (e) => {
+  const form = e.target.closest("[data-thread-form]");
+  if (!form) return;
+  e.preventDefault();
+  sendThreadMessage(form.dataset.threadForm);
 });
-els.hellosReceived.addEventListener("input", (e) => {
-  const id = e.target.dataset && e.target.dataset.replyInput;
-  if (id) state.replyDrafts[id] = e.target.value;
+els.conversations.addEventListener("input", (e) => {
+  const key = e.target.dataset && e.target.dataset.threadInput;
+  if (key) state.threadDrafts[key] = e.target.value;
 });
 els.hellosRefreshBtn.addEventListener("click", () => pollHellos(true));
 els.helloBannerBtn.addEventListener("click", () => scrollToInbox(true));
