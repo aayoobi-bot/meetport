@@ -7,5 +7,5 @@ Static HTML/CSS/JS site hosted on GitHub Pages:
 - Flight number, gate, and layover window
 - Simple profile with optional "Continue with LinkedIn" and "Verify Phone (Optional)" badges
 - Broad interest chips and top-3 traveler matches near your gate
-- One-tap 20-minute coffee suggestion with swappable icebreakers
+- One-tap hello with swappable icebreakers
 - Airport safety & liability disclaimer acknowledgment required before sending suggestions

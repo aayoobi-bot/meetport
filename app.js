@@ -69,23 +69,23 @@ const TRAVELERS = [
     id: "t1", name: "Sarah Miller", role: "Product Lead", org: "Northwind Software", gateOffset: 2, flight: "UA 857",
     interests: ["Startups & Tech", "Design & Media"], verified: "LinkedIn + Phone",
     icebreakers: [
-      "Looks like we're both waiting near the same gate — up for a quick coffee to swap notes on building products?",
-      "I have about 30 minutes before boarding. Would love to hear what you're working on over an espresso.",
+      "Looks like we're both waiting near the same gate — up for a quick conversation about what you're building?",
+      "I have about 30 minutes before boarding. Would love to hear what you're working on.",
     ],
   },
   {
     id: "t2", name: "David Morales", role: "Investment Associate", org: "Harbor Point Capital", gateOffset: -3, flight: "AA 104",
     interests: ["Investing & Finance", "Consulting & Strategy"], verified: "LinkedIn + Phone",
     icebreakers: [
-      "Saw we share an interest in investing — fancy a 20-minute coffee before our flights?",
-      "Long layover on my end. Happy to trade market views over a quick coffee near the gate.",
+      "Saw we share an interest in investing — up for a good conversation before our flights?",
+      "Long layover on my end. Happy to trade market views with a quick chat near the gate.",
     ],
   },
   {
     id: "t3", name: "Lauren Hayes", role: "Strategy Consultant", org: "Beacon Advisory", gateOffset: 1, flight: "AF 023",
     interests: ["Consulting & Strategy", "Global Affairs"], verified: "LinkedIn",
     icebreakers: [
-      "Fellow consultant passing through? I'd enjoy a short chat about strategy work over coffee.",
+      "Fellow consultant passing through? I'd enjoy a short, genuine chat about strategy work.",
       "Two gates away and some time to spare — up for a quick conversation before boarding?",
     ],
   },
@@ -93,23 +93,23 @@ const TRAVELERS = [
     id: "t4", name: "Jason Carter", role: "Aviation Operations Manager", org: "Pacific Air Services", gateOffset: 4, flight: "NH 110",
     interests: ["Travel & Aviation", "Startups & Tech"], verified: "LinkedIn + Phone",
     icebreakers: [
-      "Always curious how other frequent flyers handle connections — quick coffee near the gate?",
-      "I work in aviation operations and love hearing travelers' airport hacks. 15 minutes for a coffee?",
+      "Always curious how other frequent flyers handle connections — up for a quick chat near the gate?",
+      "I work in aviation operations and love hearing travelers' airport stories. 15 minutes for a chat?",
     ],
   },
   {
     id: "t5", name: "Emily Brooks", role: "Healthcare Program Manager", org: "Lakeside Health Network", gateOffset: -1, flight: "DL 402",
     interests: ["Healthcare", "Consulting & Strategy"], verified: "LinkedIn + Phone",
     icebreakers: [
-      "Noticed we share an interest in healthcare — would you be up for a quick coffee before boarding?",
-      "I have a bit of time before my flight. Happy to compare notes on healthcare programs over tea.",
+      "Noticed we share an interest in healthcare — would you be up for a good conversation before boarding?",
+      "I have a bit of time before my flight. Happy to compare notes on healthcare programs.",
     ],
   },
   {
     id: "t6", name: "Michael Grant", role: "Energy Analyst", org: "Verde Power", gateOffset: 3, flight: "LA 8084",
     interests: ["Energy & Climate", "Investing & Finance"], verified: "LinkedIn",
     icebreakers: [
-      "Fellow energy and climate enthusiast? Let's grab a coffee and swap ideas before our flights.",
+      "Fellow energy and climate enthusiast? Let's swap ideas and have a real conversation before our flights.",
       "Short layover, good conversation — up for 20 minutes near the gate?",
     ],
   },
@@ -117,7 +117,7 @@ const TRAVELERS = [
     id: "t7", name: "Amanda Collins", role: "Founder", org: "Brightpath Logistics", gateOffset: -2, flight: "KQ 101",
     interests: ["Startups & Tech", "Global Affairs"], verified: "LinkedIn + Phone",
     icebreakers: [
-      "Founder to founder — I'd love to hear your story over a quick coffee before boarding.",
+      "Founder to founder — I'd love to hear your story before boarding.",
       "Connecting through here with an hour to spare. Up for a short chat about startups?",
     ],
   },
@@ -125,7 +125,7 @@ const TRAVELERS = [
     id: "t8", name: "Ryan Brooks", role: "Principal", org: "Nordic Growth Partners", gateOffset: 5, flight: "SK 903",
     interests: ["Investing & Finance", "Energy & Climate"], verified: "LinkedIn + Phone",
     icebreakers: [
-      "Waiting on my connection — would love a 15-minute coffee to trade views on growth investing.",
+      "Waiting on my connection — would love a 15-minute conversation to trade views on growth investing.",
       "Looks like we share an interest in investing. Up for a quick chat near the gate?",
     ],
   },
@@ -133,15 +133,15 @@ const TRAVELERS = [
     id: "t9", name: "Ashley Morgan", role: "Design Director", org: "Studio Meridian", gateOffset: -4, flight: "AI 101",
     interests: ["Design & Media", "Startups & Tech"], verified: "LinkedIn + Phone",
     icebreakers: [
-      "Always happy to meet another design-minded traveler — quick coffee before boarding?",
-      "A couple of gates over with time to spare. Want to swap creative notes over tea?",
+      "Always happy to meet another design-minded traveler — up for a quick chat before boarding?",
+      "A couple of gates over with time to spare. Want to swap creative notes?",
     ],
   },
   {
     id: "t10", name: "Matt Turner", role: "Media Producer", org: "Lumen Studios", gateOffset: 2, flight: "AZ 610",
     interests: ["Design & Media", "Travel & Aviation"], verified: "LinkedIn",
     icebreakers: [
-      "I'm working on a travel documentary and love meeting fellow travelers — coffee before boarding?",
+      "I'm working on a travel documentary and love meeting fellow travelers — up for a chat before boarding?",
       "Have some time before my flight. Up for a quick chat about media and travel?",
     ],
   },
@@ -149,7 +149,7 @@ const TRAVELERS = [
     id: "t11", name: "Daniel Kim", role: "Engineering Manager", org: "Orbit Cloud", gateOffset: -1, flight: "KE 082",
     interests: ["Startups & Tech", "Investing & Finance"], verified: "LinkedIn + Phone",
     icebreakers: [
-      "Fellow tech traveler? I'd enjoy a quick coffee to talk about what you're building.",
+      "Fellow tech traveler? I'd enjoy a good conversation about what you're building.",
       "Near your gate with 30 minutes to spare — up for a short conversation?",
     ],
   },
@@ -157,8 +157,8 @@ const TRAVELERS = [
     id: "t12", name: "Rachel Bennett", role: "Policy Advisor", org: "Civic Futures Institute", gateOffset: 3, flight: "BA 178",
     interests: ["Global Affairs", "Healthcare"], verified: "LinkedIn + Phone",
     icebreakers: [
-      "Saw we share an interest in global affairs — fancy a 20-minute coffee before our flights?",
-      "Long connection ahead. Happy to chat about policy and international work over coffee.",
+      "Saw we share an interest in global affairs — up for a 20-minute conversation before our flights?",
+      "Long connection ahead. Happy to have a genuine chat about policy and international work.",
     ],
   },
 ];
@@ -397,7 +397,7 @@ function render() {
       '<div class="match-tags">' + tags + "</div>" +
       '<div class="match-actions">' +
         '<button type="button" class="btn ' + (sent ? "btn-done" : "btn-primary") + ' suggest-btn"' + (state.disclaimer ? "" : " disabled") + ">" +
-          (sent ? "✓ Coffee Suggested" : "Suggest 20-Min Coffee") +
+          (sent ? "✓ Hello Sent" : "Say Hello &amp; Meet") +
         "</button>" +
         (sent ? '<div class="sent-note">Suggestion saved for ' + escapeHtml(m.name.split(" ")[0]) + " · public post-security area only</div>" : "") +
         '<button type="button" class="link-btn ice-toggle" aria-expanded="' + open + '">' + (open ? "Hide Icebreaker" : "Show Icebreaker") + "</button>" +
