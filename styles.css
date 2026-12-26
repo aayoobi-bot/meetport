@@ -796,7 +796,7 @@ body {
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .hello-banner {
-  position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
+  position: fixed; top: 72px; left: 50%; transform: translateX(-50%);
   z-index: 50; width: min(560px, calc(100% - 20px));
   display: flex; align-items: stretch; gap: 4px;
   background: #0b5cad; color: #fff; border-radius: 14px;
