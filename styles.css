@@ -561,3 +561,74 @@ body {
   .verify-row .btn { flex: 1 1 100%; justify-content: center; }
   .global-pill { font-size: 0.74rem; padding: 4px 10px; }
 }
+
+/* Demo video */
+.video-section { margin: 0 auto 8px; }
+.video-card { padding: 20px; }
+.video-head { margin-bottom: 14px; }
+.video-head h2 { margin: 0 0 4px; }
+.video-head p { margin: 0; }
+.demo-video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  background: #0f172a;
+  border: 1px solid var(--border);
+}
+
+/* Email sign-in */
+.email-signin {
+  margin: 4px 0 16px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.email-signin .field { margin-bottom: 10px; }
+.signin-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.signed-in-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.signed-in-row .badge { font-size: 0.92rem; padding: 6px 12px; }
+.email-signin .fine-print { margin: 10px 0 0; }
+.fine-print.error { color: #b42318; }
+
+.golive-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.golive-status { color: var(--muted); font-size: 0.92rem; }
+.golive-status.live { color: var(--success-text); font-weight: 600; }
+
+/* Live traveler badge */
+.live-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--success-bg);
+  color: var(--success-text);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+}
+.live-badge::before { content: "● "; font-size: 0.6rem; }
+
+/* Hellos */
+.hellos-panel { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+.hellos-panel h3 { margin: 0 0 10px; font-size: 1.05rem; }
+.hellos-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.hellos-cols h4 { margin: 0 0 6px; font-size: 0.9rem; color: var(--muted); }
+.hellos-list { list-style: none; margin: 0; padding: 0; }
+.hellos-list li { padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 6px; font-size: 0.92rem; background: var(--surface); }
+.hellos-list li .muted { display: block; font-size: 0.82rem; }
+@media (max-width: 640px) {
+  .hellos-cols { grid-template-columns: 1fr; }
+  .video-card { padding: 14px; }
+}

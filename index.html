@@ -23,6 +23,17 @@
     <p>Trade the awkward gate wait for genuine human connection with accomplished travelers nearby—at any airport in the world.</p>
   </section>
 
+  <section class="container video-section" aria-labelledby="howTitle">
+    <div class="card video-card">
+      <div class="video-head">
+        <h2 id="howTitle">How Meetport Works</h2>
+        <p class="muted">See how a layover becomes a real conversation in three simple steps.</p>
+      </div>
+      <video class="demo-video" src="meetport-demo.mp4" controls playsinline preload="metadata" width="1280" height="720"
+             aria-label="Meetport demo video: how Meetport works"></video>
+    </div>
+  </section>
+
   <main class="container">
     <!-- Step 1 -->
     <section class="card" aria-labelledby="step1Title">
@@ -87,6 +98,21 @@
         </div>
       </div>
 
+      <div class="email-signin" id="emailSignin">
+        <div class="field">
+          <label for="emailInput">Email</label>
+          <input id="emailInput" type="email" placeholder="you@example.com" autocomplete="email" inputmode="email" />
+        </div>
+        <div class="signin-actions" id="signinActions">
+          <button type="button" id="emailSigninBtn" class="btn btn-primary">Sign in with Email</button>
+        </div>
+        <div class="signed-in-row hidden" id="signedInRow">
+          <span class="badge badge-success" id="signedInBadge">✓ Signed in</span>
+          <button type="button" id="signOutBtn" class="btn btn-secondary">Sign out</button>
+        </div>
+        <p class="fine-print" id="signinStatus" role="status" aria-live="polite">Sign in so nearby travelers can see you and say hello back.</p>
+      </div>
+
       <div class="verify-row">
         <button type="button" id="linkedinBtn" class="btn btn-linkedin" aria-pressed="false">
           <span class="li-icon" aria-hidden="true">in</span>
@@ -101,6 +127,11 @@
       <div class="field">
         <label>Interests</label>
         <div id="interestChips" class="chips"></div>
+      </div>
+
+      <div class="golive-row">
+        <button type="button" id="goLiveBtn" class="btn btn-primary" disabled>Save &amp; Go Live</button>
+        <span class="golive-status" id="goLiveStatus" role="status" aria-live="polite"></span>
       </div>
     </section>
 
@@ -123,6 +154,20 @@
       </div>
 
       <div id="matchesGrid" class="matches-grid"></div>
+
+      <div id="hellosPanel" class="hellos-panel hidden">
+        <h3>Your Hellos</h3>
+        <div class="hellos-cols">
+          <div>
+            <h4>Received</h4>
+            <ul id="hellosReceived" class="hellos-list"></ul>
+          </div>
+          <div>
+            <h4>Sent</h4>
+            <ul id="hellosSent" class="hellos-list"></ul>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- Safety -->

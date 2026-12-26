@@ -177,6 +177,13 @@ const state = {
   openIcebreakers: new Set(),
   icebreakerIdx: {},
   sentIds: new Set(),
+  token: null,
+  user: null,
+  liveByAirport: {},
+  liveTotal: {},
+  hellos: { sent: [], received: [] },
+  liveLayover: null,
+  signingIn: false,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -202,6 +209,18 @@ const els = {
   disclaimerGateWarn: $("disclaimerGateWarn"),
   matchesGrid: $("matchesGrid"),
   disclaimerToggle: $("disclaimerToggle"),
+  emailInput: $("emailInput"),
+  emailSigninBtn: $("emailSigninBtn"),
+  signinActions: $("signinActions"),
+  signedInRow: $("signedInRow"),
+  signedInBadge: $("signedInBadge"),
+  signOutBtn: $("signOutBtn"),
+  signinStatus: $("signinStatus"),
+  goLiveBtn: $("goLiveBtn"),
+  goLiveStatus: $("goLiveStatus"),
+  hellosPanel: $("hellosPanel"),
+  hellosReceived: $("hellosReceived"),
+  hellosSent: $("hellosSent"),
 };
 
 // Populate the worldwide airport list.
@@ -341,6 +360,8 @@ function render() {
     els.trustBadge.textContent = "Not verified";
   }
 
+  renderAccount(ready ? airport : null);
+
   els.interestChips.innerHTML = "";
   ALL_INTERESTS.forEach((interest) => {
     const btn = document.createElement("button");
@@ -366,11 +387,12 @@ function render() {
   if (!ready) {
     els.matchesHeading.textContent = "Travelers Near Your Gate";
     els.matchesGrid.innerHTML = "";
+    renderHellos();
     return;
   }
 
   els.matchesHeading.textContent = "Travelers Near Your Gate at " + airport.code;
-  const matches = getRankedMatches(airport);
+  const matches = getCombinedMatches(airport);
   els.matchesGrid.innerHTML = "";
 
   matches.forEach((m) => {
@@ -385,21 +407,22 @@ function render() {
       '<div class="match-head">' +
         '<div class="avatar" aria-hidden="true">' + initials(m.name) + "</div>" +
         "<div>" +
-          '<div class="match-name">' + escapeHtml(m.name) + "</div>" +
-          '<div class="match-role">' + escapeHtml(m.role) + " · " + escapeHtml(m.org) + "</div>" +
+          '<div class="match-name">' + escapeHtml(m.name) + (m.live ? '<span class="live-badge">Live Traveler</span>' : "") + "</div>" +
+          '<div class="match-role">' + escapeHtml(m.role) + (m.org ? " · " + escapeHtml(m.org) : "") + "</div>" +
         "</div>" +
         '<span class="match-score">' + m.score + "% match</span>" +
       "</div>" +
       '<div class="match-meta">' +
-        "<span>Gate <strong>" + escapeHtml(m.displayGate) + "</strong> · " + escapeHtml(m.flight) + " · ~" + m.walk + " min walk</span>" +
-        "<span><strong>" + m.overlap + " min</strong> layover overlap · " + escapeHtml(m.verified) + " verified</span>" +
+        "<span>" + (m.displayGate ? "Gate <strong>" + escapeHtml(m.displayGate) + "</strong>" : "Gate not shared") +
+          (m.flight ? " · " + escapeHtml(m.flight) : "") + (m.live ? "" : " · ~" + m.walk + " min walk") + "</span>" +
+        "<span><strong>" + m.overlap + " min</strong> layover overlap" + (m.live ? " · Signed in with email" : " · " + escapeHtml(m.verified) + " verified") + "</span>" +
       "</div>" +
       '<div class="match-tags">' + tags + "</div>" +
       '<div class="match-actions">' +
         '<button type="button" class="btn ' + (sent ? "btn-done" : "btn-primary") + ' suggest-btn"' + (state.disclaimer ? "" : " disabled") + ">" +
           (sent ? "✓ Hello Sent" : "Say Hello &amp; Meet") +
         "</button>" +
-        (sent ? '<div class="sent-note">Suggestion saved for ' + escapeHtml(m.name.split(" ")[0]) + " · public post-security area only</div>" : "") +
+        (sent ? '<div class="sent-note">' + (m.live ? "Hello sent to " : "Suggestion saved for ") + escapeHtml((m.name || "traveler").split(" ")[0]) + " · public post-security area only</div>" : "") +
         '<button type="button" class="link-btn ice-toggle" aria-expanded="' + open + '">' + (open ? "Hide Icebreaker" : "Show Icebreaker") + "</button>" +
         (open
           ? '<div class="icebreaker"><p>“' + escapeHtml(m.icebreakers[idx % m.icebreakers.length]) + "”</p>" +
@@ -409,6 +432,10 @@ function render() {
 
     card.querySelector(".suggest-btn").onclick = () => {
       if (!state.disclaimer) return;
+      if (m.live) {
+        if (!sent) sendHello(m, airport);
+        return;
+      }
       if (sent) state.sentIds.delete(m.id);
       else state.sentIds.add(m.id);
       render();
@@ -427,6 +454,9 @@ function render() {
     }
     els.matchesGrid.appendChild(card);
   });
+
+  renderHellos();
+  scheduleMatchesLoad(airport.code);
 }
 
 els.airportInput.addEventListener("input", (e) => { state.airportQuery = e.target.value; render(); });
@@ -440,3 +470,323 @@ els.phoneBtn.addEventListener("click", () => { state.phone = !state.phone; rende
 els.disclaimerToggle.addEventListener("change", (e) => { state.disclaimer = e.target.checked; render(); });
 
 render();
+
+// ---------------------------------------------------------------------------
+// Live backend: https://api.meetportapp.com
+// ---------------------------------------------------------------------------
+const API_BASE = "https://api.meetportapp.com";
+const TOKEN_KEY = "meetport_session";
+
+async function api(path, options = {}) {
+  const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+  if (state.token) headers.Authorization = "Bearer " + state.token;
+  const res = await fetch(API_BASE + path, { ...options, headers });
+  let data = {};
+  try { data = await res.json(); } catch { data = {}; }
+  if (!res.ok) {
+    const err = new Error(data.error || "Something went wrong. Please try again.");
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+function setSigninStatus(text, isError) {
+  els.signinStatus.textContent = text;
+  els.signinStatus.classList.toggle("error", !!isError);
+}
+
+function renderAccount(airport) {
+  const signedIn = !!state.user;
+  els.signinActions.classList.toggle("hidden", signedIn);
+  els.signedInRow.classList.toggle("hidden", !signedIn);
+  els.emailInput.disabled = signedIn;
+  if (signedIn) {
+    els.signedInBadge.textContent = "✓ Signed in as " + state.user.email;
+    els.emailInput.value = state.user.email;
+  }
+  els.emailSigninBtn.disabled = state.signingIn;
+  els.emailSigninBtn.textContent = state.signingIn ? "Signing in…" : "Sign in with Email";
+
+  els.goLiveBtn.disabled = !airport;
+  els.goLiveBtn.textContent = airport ? "Save & Go Live at " + airport.code : "Save & Go Live";
+  const live = state.liveLayover;
+  if (!signedIn) {
+    els.goLiveStatus.textContent = "Sign in with email above to appear live to travelers at your airport.";
+    els.goLiveStatus.classList.remove("live");
+  } else if (live && airport && live.airport_code === airport.code) {
+    els.goLiveStatus.textContent = "● You're live at " + live.airport_code + (live.gate ? " · Gate " + live.gate : "");
+    els.goLiveStatus.classList.add("live");
+  } else if (live) {
+    els.goLiveStatus.textContent = "You're currently live at " + live.airport_code + ". Save to update your airport.";
+    els.goLiveStatus.classList.remove("live");
+  } else {
+    els.goLiveStatus.textContent = airport ? "Tap to let travelers at " + airport.code + " see you." : "Choose your airport in Step 1 first.";
+    els.goLiveStatus.classList.remove("live");
+  }
+}
+
+function liveToMatch(t, idx) {
+  const interests = Array.isArray(t.interests) ? t.interests : [];
+  const shared = interests.filter((i) => state.interests.includes(i));
+  const windowMins = state.window === "short" ? 50 : state.window === "long" ? 120 : 80;
+  const score = Math.min(98, 70 + shared.length * 9);
+  const first = (t.name || "there").split(" ")[0];
+  return {
+    id: "live-" + t.id,
+    userId: t.id,
+    live: true,
+    name: t.name || "Traveler",
+    role: t.headline || "Traveler",
+    org: "",
+    interests,
+    shared,
+    displayGate: t.gate || "",
+    flight: t.flight_number || "",
+    walk: 0,
+    overlap: Math.max(30, windowMins - idx * 5),
+    score,
+    verified: "",
+    icebreakers: [
+      "Hi " + first + ", I see we're both at " + t.airport_code + " — up for a good conversation before our flights?",
+      "Looks like we're connecting through the same airport. Would love to say hello in person near the gate.",
+    ],
+  };
+}
+
+function getCombinedMatches(airport) {
+  const live = (state.liveByAirport[airport.code] || []).slice(0, 3).map(liveToMatch);
+  if (live.length >= 3) return live;
+  const samples = getRankedMatches(airport)
+    .concat(TRAVELERS.map((t) => ({ ...t, shared: [], displayGate: nearbyGate(state.gate, t.gateOffset), flight: t.flight, walk: 4, overlap: 60, score: 60 })))
+    .filter((t, i, arr) => arr.findIndex((x) => x.id === t.id) === i)
+    .slice(0, 3 - live.length)
+    .map((t) => ({ ...t, role: t.role, org: t.org }));
+  // Sample cards expect "role · org"; live cards have no org.
+  return live.concat(samples);
+}
+
+let matchesTimer = null;
+let matchesLoadedFor = {};
+function scheduleMatchesLoad(code) {
+  if (matchesLoadedFor[code] && Date.now() - matchesLoadedFor[code] < 30000) return;
+  clearTimeout(matchesTimer);
+  matchesTimer = setTimeout(() => loadMatches(code), 350);
+}
+
+async function loadMatches(code) {
+  matchesLoadedFor[code] = Date.now();
+  try {
+    const data = await api("/api/matches?airport=" + encodeURIComponent(code));
+    state.liveByAirport[code] = data.travelers || [];
+    state.liveTotal[code] = data.live_total || 0;
+    const airport = resolveAirport(state.airportQuery);
+    if (airport && airport.code === code) {
+      const n = state.liveByAirport[code].length;
+      render();
+      if (n > 0) els.matchesSub.textContent = n + (n === 1 ? " live traveler is" : " live travelers are") + " at " + code + " right now, matched with you by shared interests.";
+      else els.matchesSub.textContent = "Top 3 travelers matched by gate, layover window, and shared interests.";
+    }
+  } catch {
+    // Keep the sample travelers if the live list can't be reached.
+  }
+}
+
+async function signInWithEmail() {
+  const email = els.emailInput.value.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+    setSigninStatus("Please enter a valid email address.", true);
+    els.emailInput.focus();
+    return;
+  }
+  state.signingIn = true;
+  setSigninStatus("Signing you in…", false);
+  render();
+  try {
+    const data = await api("/api/auth/email", {
+      method: "POST",
+      body: JSON.stringify({
+        email,
+        name: state.name.trim() || undefined,
+        headline: state.headline.trim() || undefined,
+        interests: state.interests,
+      }),
+    });
+    state.token = data.token;
+    state.user = data.user;
+    state.liveLayover = data.layover || null;
+    try { localStorage.setItem(TOKEN_KEY, data.token); } catch {}
+    setSigninStatus("You're signed in. Tap Save & Go Live to appear to travelers at your airport.", false);
+    matchesLoadedFor = {};
+    await refreshMe();
+  } catch (e) {
+    setSigninStatus(e.message || "Couldn't sign in. Please try again.", true);
+  } finally {
+    state.signingIn = false;
+    render();
+  }
+}
+
+async function signOut() {
+  try { await api("/api/auth/signout", { method: "POST" }); } catch {}
+  state.token = null;
+  state.user = null;
+  state.liveLayover = null;
+  state.hellos = { sent: [], received: [] };
+  try { localStorage.removeItem(TOKEN_KEY); } catch {}
+  els.emailInput.value = "";
+  setSigninStatus("Signed out. Sign in with email so nearby travelers can see you and say hello back.", false);
+  matchesLoadedFor = {};
+  render();
+}
+
+async function refreshMe() {
+  if (!state.token) return;
+  try {
+    const data = await api("/api/me");
+    state.user = data.user;
+    state.liveLayover = data.layover || null;
+    state.hellos = data.hellos || { sent: [], received: [] };
+    if (state.user) {
+      if (!state.name && state.user.name) { state.name = state.user.name; els.nameInput.value = state.user.name; }
+      if (!state.headline && state.user.headline) { state.headline = state.user.headline; els.headlineInput.value = state.user.headline; }
+      if (!state.interests.length && Array.isArray(state.user.interests)) state.interests = state.user.interests.slice();
+    }
+    (state.hellos.sent || []).forEach((h) => state.sentIds.add("live-" + h.to_user_id));
+  } catch (e) {
+    if (e.status === 401) {
+      state.token = null;
+      state.user = null;
+      try { localStorage.removeItem(TOKEN_KEY); } catch {}
+    }
+  }
+  render();
+}
+
+async function goLive() {
+  const airport = resolveAirport(state.airportQuery);
+  if (!airport || airport.pending) return;
+  if (!state.user) {
+    setSigninStatus("Please sign in with your email first to go live.", true);
+    els.emailInput.focus();
+    els.emailInput.scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
+  els.goLiveBtn.disabled = true;
+  els.goLiveStatus.textContent = "Saving…";
+  try {
+    // Keep the profile current before going live.
+    await api("/api/auth/email", {
+      method: "POST",
+      body: JSON.stringify({
+        email: state.user.email,
+        name: state.name.trim() || undefined,
+        headline: state.headline.trim() || undefined,
+        interests: state.interests,
+      }),
+    }).then((d) => {
+      // Re-signing creates a fresh session; keep the newest token.
+      if (d.token) {
+        state.token = d.token;
+        try { localStorage.setItem(TOKEN_KEY, d.token); } catch {}
+      }
+      if (d.user) state.user = d.user;
+    });
+    const data = await api("/api/layovers", {
+      method: "POST",
+      body: JSON.stringify({
+        airport_code: airport.code,
+        flight_number: state.flight.trim() || undefined,
+        gate: state.gate.trim() || undefined,
+        window_type: state.window,
+      }),
+    });
+    state.liveLayover = data.layover;
+    matchesLoadedFor = {};
+    await loadMatches(airport.code);
+  } catch (e) {
+    els.goLiveStatus.textContent = e.message || "Couldn't save. Please try again.";
+  }
+  render();
+}
+
+async function sendHello(m, airport) {
+  if (!state.user) {
+    setSigninStatus("Sign in with your email to say hello to live travelers.", true);
+    els.emailInput.scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
+  try {
+    await api("/api/hellos", {
+      method: "POST",
+      body: JSON.stringify({
+        to_user_id: m.userId,
+        airport_code: airport.code,
+        message: m.icebreakers[0],
+      }),
+    });
+    state.sentIds.add(m.id);
+    await refreshMe();
+  } catch (e) {
+    setSigninStatus(e.message || "Couldn't send your hello. Please try again.", true);
+  }
+  render();
+}
+
+function helloItem(h, who, name, headline) {
+  const when = h.created_at ? new Date(h.created_at) : null;
+  const time = when && !isNaN(when) ? when.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+  return "<li><strong>" + escapeHtml(who + " " + (name || "a traveler")) + "</strong> · " + escapeHtml(h.airport_code || "") +
+    (h.message ? '<span class="muted">“' + escapeHtml(h.message) + "”</span>" : "") +
+    (time ? '<span class="muted">' + escapeHtml(time) + "</span>" : "") +
+    (headline ? "" : "") + "</li>";
+}
+
+function renderHellos() {
+  const signedIn = !!state.user;
+  els.hellosPanel.classList.toggle("hidden", !signedIn);
+  if (!signedIn) return;
+  const rec = state.hellos.received || [];
+  const sent = state.hellos.sent || [];
+  els.hellosReceived.innerHTML = rec.length
+    ? rec.map((h) => helloItem(h, "From", h.from_name, h.from_headline)).join("")
+    : '<li class="muted">No hellos yet.</li>';
+  els.hellosSent.innerHTML = sent.length
+    ? sent.map((h) => helloItem(h, "To", h.to_name, h.to_headline)).join("")
+    : '<li class="muted">No hellos sent yet.</li>';
+}
+
+els.emailSigninBtn.addEventListener("click", signInWithEmail);
+els.emailInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); signInWithEmail(); } });
+els.signOutBtn.addEventListener("click", signOut);
+els.goLiveBtn.addEventListener("click", goLive);
+
+// If a live traveler updates flight or gate after going live, keep their listing current.
+let layoverUpdateTimer = null;
+function scheduleLayoverUpdate() {
+  const airport = resolveAirport(state.airportQuery);
+  if (!state.user || !state.liveLayover || !airport || airport.pending) return;
+  if (state.liveLayover.airport_code !== airport.code) return;
+  clearTimeout(layoverUpdateTimer);
+  layoverUpdateTimer = setTimeout(async () => {
+    try {
+      const data = await api("/api/layovers", {
+        method: "POST",
+        body: JSON.stringify({
+          airport_code: airport.code,
+          flight_number: state.flight.trim() || undefined,
+          gate: state.gate.trim() || undefined,
+          window_type: state.window,
+        }),
+      });
+      state.liveLayover = data.layover;
+      render();
+    } catch {}
+  }, 1200);
+}
+els.flightInput.addEventListener("change", scheduleLayoverUpdate);
+els.gateInput.addEventListener("change", scheduleLayoverUpdate);
+els.windowSelect.addEventListener("change", scheduleLayoverUpdate);
+
+try { state.token = localStorage.getItem(TOKEN_KEY); } catch {}
+if (state.token) refreshMe();
