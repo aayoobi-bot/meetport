@@ -66,7 +66,7 @@ const ALL_INTERESTS = [
 // Example traveler profiles shown during the early preview.
 const TRAVELERS = [
   {
-    id: "t1", name: "Sarah Chen", role: "Product Lead", org: "Northwind Software", gateOffset: 2, flight: "UA 857",
+    id: "t1", name: "Sarah Miller", role: "Product Lead", org: "Northwind Software", gateOffset: 2, flight: "UA 857",
     interests: ["Startups & Tech", "Design & Media"], verified: "LinkedIn + Phone",
     icebreakers: [
       "Looks like we're both waiting near the same gate — up for a quick coffee to swap notes on building products?",
@@ -82,7 +82,7 @@ const TRAVELERS = [
     ],
   },
   {
-    id: "t3", name: "Claire Laurent", role: "Strategy Consultant", org: "Beacon Advisory", gateOffset: 1, flight: "AF 023",
+    id: "t3", name: "Lauren Hayes", role: "Strategy Consultant", org: "Beacon Advisory", gateOffset: 1, flight: "AF 023",
     interests: ["Consulting & Strategy", "Global Affairs"], verified: "LinkedIn",
     icebreakers: [
       "Fellow consultant passing through? I'd enjoy a short chat about strategy work over coffee.",
@@ -90,7 +90,7 @@ const TRAVELERS = [
     ],
   },
   {
-    id: "t4", name: "Kenji Sato", role: "Aviation Operations Manager", org: "Pacific Air Services", gateOffset: 4, flight: "NH 110",
+    id: "t4", name: "Jason Carter", role: "Aviation Operations Manager", org: "Pacific Air Services", gateOffset: 4, flight: "NH 110",
     interests: ["Travel & Aviation", "Startups & Tech"], verified: "LinkedIn + Phone",
     icebreakers: [
       "Always curious how other frequent flyers handle connections — quick coffee near the gate?",
@@ -106,7 +106,7 @@ const TRAVELERS = [
     ],
   },
   {
-    id: "t6", name: "Lucas Silva", role: "Energy Analyst", org: "Verde Power", gateOffset: 3, flight: "LA 8084",
+    id: "t6", name: "Michael Grant", role: "Energy Analyst", org: "Verde Power", gateOffset: 3, flight: "LA 8084",
     interests: ["Energy & Climate", "Investing & Finance"], verified: "LinkedIn",
     icebreakers: [
       "Fellow energy and climate enthusiast? Let's grab a coffee and swap ideas before our flights.",
@@ -114,7 +114,7 @@ const TRAVELERS = [
     ],
   },
   {
-    id: "t7", name: "Amara Okafor", role: "Founder", org: "Brightpath Logistics", gateOffset: -2, flight: "KQ 101",
+    id: "t7", name: "Amanda Collins", role: "Founder", org: "Brightpath Logistics", gateOffset: -2, flight: "KQ 101",
     interests: ["Startups & Tech", "Global Affairs"], verified: "LinkedIn + Phone",
     icebreakers: [
       "Founder to founder — I'd love to hear your story over a quick coffee before boarding.",
@@ -122,7 +122,7 @@ const TRAVELERS = [
     ],
   },
   {
-    id: "t8", name: "Henrik Lindholm", role: "Principal", org: "Nordic Growth Partners", gateOffset: 5, flight: "SK 903",
+    id: "t8", name: "Ryan Brooks", role: "Principal", org: "Nordic Growth Partners", gateOffset: 5, flight: "SK 903",
     interests: ["Investing & Finance", "Energy & Climate"], verified: "LinkedIn + Phone",
     icebreakers: [
       "Waiting on my connection — would love a 15-minute coffee to trade views on growth investing.",
@@ -130,7 +130,7 @@ const TRAVELERS = [
     ],
   },
   {
-    id: "t9", name: "Priya Nair", role: "Design Director", org: "Studio Meridian", gateOffset: -4, flight: "AI 101",
+    id: "t9", name: "Ashley Morgan", role: "Design Director", org: "Studio Meridian", gateOffset: -4, flight: "AI 101",
     interests: ["Design & Media", "Startups & Tech"], verified: "LinkedIn + Phone",
     icebreakers: [
       "Always happy to meet another design-minded traveler — quick coffee before boarding?",
@@ -138,7 +138,7 @@ const TRAVELERS = [
     ],
   },
   {
-    id: "t10", name: "Matteo Rossi", role: "Media Producer", org: "Lumen Studios", gateOffset: 2, flight: "AZ 610",
+    id: "t10", name: "Matt Turner", role: "Media Producer", org: "Lumen Studios", gateOffset: 2, flight: "AZ 610",
     interests: ["Design & Media", "Travel & Aviation"], verified: "LinkedIn",
     icebreakers: [
       "I'm working on a travel documentary and love meeting fellow travelers — coffee before boarding?",
