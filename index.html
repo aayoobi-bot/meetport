@@ -54,9 +54,10 @@
   </script>
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=20261226e" />
+  <link rel="stylesheet" href="styles.css?v=20261226f" />
 </head>
 <body>
+  <script>try{if(localStorage.getItem("meetport_session"))document.body.classList.add("signed-in","booting")}catch(e){}</script>
   <header class="topbar">
     <div class="container topbar-inner">
       <a class="brand" href="./" aria-label="MeetPort home">
@@ -76,7 +77,17 @@
     <p>Trade the awkward gate wait for genuine human connection with accomplished travelers nearby—at any airport in the world.</p>
   </section>
 
-  <section class="container video-section" aria-labelledby="howTitle">
+
+  <!-- Signed-out: sign in / join, right up front -->
+  <section class="container join-section" id="joinSection" aria-labelledby="joinTitle">
+    <div class="card join-card">
+      <h2 id="joinTitle">Sign in or join</h2>
+      <p class="muted">Enter your email to see travelers near your gate and start a conversation. No password needed.</p>
+      <div id="joinSlot"></div>
+    </div>
+  </section>
+
+  <section class="container video-section" id="howSection" aria-labelledby="howTitle">
     <div class="card video-card">
       <div class="video-head">
         <h2 id="howTitle">How MeetPort Works</h2>
@@ -88,9 +99,22 @@
   </section>
 
 
+
+  <!-- Signed-in workspace tabs -->
+  <nav class="container app-tabs" id="appTabs" aria-label="Your MeetPort">
+    <div class="app-tabs-inner" role="tablist" aria-label="MeetPort sections">
+      <button type="button" class="app-tab" role="tab" id="tabMessages" data-tab="messages" aria-selected="false">
+        Messages <span class="tab-badge hidden" id="tabMessagesBadge"></span>
+      </button>
+      <button type="button" class="app-tab" role="tab" id="tabMatches" data-tab="matches" aria-selected="false">Matches</button>
+      <button type="button" class="app-tab" role="tab" id="tabLayover" data-tab="layover" aria-selected="false">My Layover</button>
+    </div>
+    <button type="button" class="link-btn how-toggle" id="howToggle" aria-expanded="false" aria-controls="howSection">How it works</button>
+  </nav>
+
   <main class="container">
     <!-- Step 1 -->
-    <section class="card" aria-labelledby="step1Title">
+    <section class="card layover-card" id="layoverSection" aria-labelledby="step1Title">
       <div class="step-head">
         <span class="step-num" aria-hidden="true">1</span>
         <div>
@@ -147,7 +171,7 @@
     </section>
 
     <!-- Step 2 -->
-    <section class="card" aria-labelledby="step2Title">
+    <section class="card profile-card" id="profileSection" aria-labelledby="step2Title">
       <div class="step-head">
         <span class="step-num" aria-hidden="true">2</span>
         <div>
@@ -168,6 +192,7 @@
         </div>
       </div>
 
+      <div id="profileSigninSlot"></div>
       <div class="email-signin" id="emailSignin">
         <div class="field">
           <label for="emailInput">Email</label>
@@ -224,7 +249,7 @@
     </section>
 
     <!-- Step 3 -->
-    <section class="card" id="matchesSection" aria-labelledby="step3Title">
+    <section class="card matches-card" id="matchesSection" aria-labelledby="step3Title">
       <div class="step-head" id="matchesHead">
         <span class="step-num" aria-hidden="true">3</span>
         <div>
@@ -243,6 +268,9 @@
         </div>
         <p class="fine-print hellos-live-note" id="hellosLiveNote">Your conversations with other travelers. New messages appear here automatically.</p>
         <div id="conversations" class="conversations"></div>
+        <div id="messagesEmpty" class="empty-state messages-empty hidden">
+          <p>No messages yet. Say hello to a traveler in <button type="button" class="link-btn" data-goto-tab="matches">Matches</button> and your conversation will appear here.</p>
+        </div>
       </div>
 
       <div id="matchFilters" class="match-filters hidden" role="group" aria-label="Show travelers">
@@ -255,37 +283,43 @@
         <p>Choose your airport in Step 1 to see travelers near your gate.</p>
       </div>
 
-      <div id="disclaimerGateWarn" class="banner banner-warn hidden">
-        Please acknowledge the Airport Safety &amp; Liability notice at the bottom of the page to say hello to travelers.
-      </div>
-
       <div id="matchesGrid" class="matches-grid"></div>
 
     </section>
 
-    <!-- Safety -->
-    <section class="card safety-card" aria-labelledby="safetyTitle">
-      <h2 id="safetyTitle">Airport Safety &amp; Liability Disclaimer</h2>
-      <ul class="safety-list">
-        <li><strong>Public post-security areas only.</strong> All MeetPort meetups must take place strictly in public, post-security airport areas such as gates, concourse seating, and airside cafés.</li>
-        <li><strong>Introductions only.</strong> MeetPort facilitates introductions between travelers and is not liable for in-person interactions, missed flights, or personal property.</li>
-        <li><strong>Follow the rules.</strong> Always follow all airport, security (TSA or local equivalent), and airline rules, and keep your belongings and documents with you.</li>
-        <li>Verification badges confirm account ownership only and are not background checks.</li>
-      </ul>
-      <label class="consent-box">
-        <input type="checkbox" id="disclaimerToggle" />
-        <span>I understand that all meetups happen in public post-security areas, that MeetPort is not liable for in-person interactions or missed flights, and that I will follow all airport rules.</span>
-      </label>
-    </section>
   </main>
 
   <footer class="footer container">
-    <p>MeetPort · Global airport layover networking</p>
     <p class="copyright">© 2026 MeetPort. All rights reserved.</p>
+    <nav class="footer-links" aria-label="Legal">
+      <a href="privacy.html">Privacy</a>
+      <a href="terms.html">Terms</a>
+      <button type="button" class="link-btn footer-safety" id="safetyNoticeLink">Safety &amp; Liability Notice</button>
+    </nav>
   </footer>
+
+  <!-- One-time Safety & Liability notice -->
+  <div id="safetyModal" class="modal-backdrop hidden" role="presentation">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="safetyModalTitle" aria-describedby="safetyModalBody" tabindex="-1">
+      <h2 id="safetyModalTitle">Safety &amp; Liability Notice</h2>
+      <div id="safetyModalBody">
+        <ul class="safety-list">
+          <li><strong>Public, post-security areas only.</strong> All meetups happen strictly in public, post-security airport areas such as gates, cafés, and lounges.</li>
+          <li><strong>MeetPort is not responsible</strong> for in-person interactions or their outcomes.</li>
+          <li><strong>Use your own judgment.</strong> Follow all airport, airline, and TSA/security rules, and keep your belongings and documents with you.</li>
+        </ul>
+        <p class="fine-print">Verification badges confirm account ownership only and are not background checks.</p>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" id="safetyAgreeBtn">I Understand &amp; Agree</button>
+        <button type="button" class="btn btn-secondary hidden" id="safetyCloseBtn">Close</button>
+        <button type="button" class="link-btn" id="safetyCancelBtn">Not now</button>
+      </div>
+    </div>
+  </div>
 
   <div id="shareToast" class="share-toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=20261226e"></script>
+  <script src="app.js?v=20261226f"></script>
 </body>
 </html>

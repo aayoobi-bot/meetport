@@ -193,6 +193,10 @@ const state = {
   phone: false,
   interests: [],
   disclaimer: false,
+  activeTab: "matches", // signed-in workspace tab: "messages" | "matches" | "layover"
+  tabChosen: false,
+  landed: false,
+  fromSharedLink: false,
   openIcebreakers: new Set(),
   icebreakerIdx: {},
   sentIds: new Set(),
@@ -240,9 +244,20 @@ const els = {
   matchesHeading: $("matchesHeading"),
   matchesSub: $("matchesSub"),
   matchesEmpty: $("matchesEmpty"),
-  disclaimerGateWarn: $("disclaimerGateWarn"),
   matchesGrid: $("matchesGrid"),
-  disclaimerToggle: $("disclaimerToggle"),
+  joinSlot: $("joinSlot"),
+  profileSigninSlot: $("profileSigninSlot"),
+  emailSignin: $("emailSignin"),
+  appTabs: $("appTabs"),
+  tabMessagesBadge: $("tabMessagesBadge"),
+  howToggle: $("howToggle"),
+  howSection: $("howSection"),
+  messagesEmpty: $("messagesEmpty"),
+  safetyModal: $("safetyModal"),
+  safetyAgreeBtn: $("safetyAgreeBtn"),
+  safetyCloseBtn: $("safetyCloseBtn"),
+  safetyCancelBtn: $("safetyCancelBtn"),
+  safetyNoticeLink: $("safetyNoticeLink"),
   emailInput: $("emailInput"),
   emailSigninBtn: $("emailSigninBtn"),
   signinActions: $("signinActions"),
@@ -445,6 +460,7 @@ function initials(name) {
 }
 
 function render() {
+  applyLayout();
   const airport = resolveAirport(state.airportQuery);
   const ready = airport && !airport.pending;
 
@@ -560,13 +576,13 @@ function render() {
     btn.classList.toggle("active", on);
     btn.setAttribute("aria-pressed", String(on));
   });
-  els.disclaimerGateWarn.classList.toggle("hidden", !ready || state.disclaimer);
 
   if (!ready) {
     els.matchesHeading.textContent = "Travelers Near Your Gate";
     els.matchesSub.textContent = "Top 3 travelers matched by gate, layover window, and shared interests.";
     els.matchesGrid.innerHTML = "";
     renderHellos();
+    applyLayout();
     return;
   }
 
@@ -609,7 +625,7 @@ function render() {
         : "") +
       '<div class="match-tags">' + tags + "</div>" +
       '<div class="match-actions">' +
-        '<button type="button" class="btn ' + (sent ? "btn-done" : "btn-primary") + ' suggest-btn"' + (state.disclaimer ? "" : " disabled") + ">" +
+        '<button type="button" class="btn ' + (sent ? "btn-done" : "btn-primary") + ' suggest-btn">' +
           (sent ? "✓ Hello Sent" : "Say Hello &amp; Meet") +
         "</button>" +
         (sent ? '<div class="sent-note">' + (m.live ? "Hello sent to " : "Suggestion saved for ") + escapeHtml((m.name || "traveler").split(" ")[0]) + " · public post-security area only</div>" : "") +
@@ -621,11 +637,12 @@ function render() {
       "</div>";
 
     card.querySelector(".suggest-btn").onclick = () => {
-      if (!state.disclaimer) return;
       if (m.live) {
+        if (!sent && !requireSafety(() => sendHello(m, airport))) return;
         if (!sent) sendHello(m, airport);
         return;
       }
+      if (!sent && !requireSafety(() => { state.sentIds.add(m.id); render(); })) return;
       if (sent) state.sentIds.delete(m.id);
       else state.sentIds.add(m.id);
       render();
@@ -648,6 +665,7 @@ function render() {
   renderHellos();
   scheduleMatchesLoad(airport.code);
   updateMatchesSub(airport);
+  applyLayout();
 }
 
 function statusBadge(m) {
@@ -771,7 +789,6 @@ function addOtherInterest() {
 }
 
 els.phoneBtn.addEventListener("click", () => { state.phone = !state.phone; render(); });
-els.disclaimerToggle.addEventListener("change", (e) => { state.disclaimer = e.target.checked; render(); });
 
 render();
 
@@ -961,6 +978,8 @@ async function signInWithEmail() {
       ? "You're signed in. Tap Schedule Layover to connect ahead of time with travelers on your travel date."
       : "You're signed in. Tap Save & Go Live to appear to travelers at your airport.", false);
     matchesLoadedFor = {};
+    state.landed = false;
+    try { sessionStorage.removeItem(TAB_KEY); } catch {}
     await refreshMe();
   } catch (e) {
     setSigninStatus(e.message || "Couldn't sign in. Please try again.", true);
@@ -981,6 +1000,9 @@ async function signOut() {
   state.threadStatus = {};
   stopHelloPolling();
   try { localStorage.removeItem(TOKEN_KEY); } catch {}
+  try { sessionStorage.removeItem(TAB_KEY); } catch {}
+  state.landed = false;
+  document.body.classList.remove("show-how");
   els.emailInput.value = "";
   setSigninStatus("Signed out. Sign in with email so nearby travelers can see you and say hello back.", false);
   matchesLoadedFor = {};
@@ -1009,6 +1031,10 @@ async function refreshMe() {
       }
     }
     (state.hellos.sent || []).forEach((h) => state.sentIds.add("live-" + h.to_user_id));
+    if (state.user) {
+      restoreLayoverIntoForm();
+      chooseLandingTab();
+    }
     if (state.token) startHelloPolling();
   } catch (e) {
     if (e.status === 401) {
@@ -1017,6 +1043,7 @@ async function refreshMe() {
       try { localStorage.removeItem(TOKEN_KEY); } catch {}
     }
   }
+  document.body.classList.remove("booting");
   render();
 }
 
@@ -1072,6 +1099,7 @@ async function goLive() {
     state.matchFilter = upcomingMode ? "upcoming" : "live";
     matchesLoadedFor = {};
     await loadMatches(airport.code);
+    if (state.user) setTab("matches", true);
   } catch (e) {
     els.goLiveStatus.textContent = e.message || "Couldn't save. Please try again.";
   }
@@ -1252,8 +1280,12 @@ function renderHellos() {
   const signedIn = !!state.user;
   const rec = state.hellos.received || [];
   const sent = state.hellos.sent || [];
-  const show = signedIn && (rec.length > 0 || sent.length > 0);
+  const hasAny = rec.length > 0 || sent.length > 0;
+  const onMessagesTab = signedIn && state.activeTab === "messages";
+  const show = signedIn && (hasAny || onMessagesTab);
   els.hellosPanel.classList.toggle("hidden", !show);
+  if (els.messagesEmpty) els.messagesEmpty.classList.toggle("hidden", !(onMessagesTab && !hasAny));
+  updateTabBadge();
   if (!signedIn) {
     els.helloBanner.classList.add("hidden");
     return;
@@ -1261,7 +1293,11 @@ function renderHellos() {
   const unseen = unseenReceived();
   const unseenIds = new Set(unseen.map((h) => h.id));
   renderHelloBanner(unseen);
-  if (!show) return;
+  if (!hasAny) {
+    els.conversations.innerHTML = "";
+    els.hellosBadge.classList.add("hidden");
+    return;
+  }
   const focus = captureReplyFocus();
   const conversations = buildConversations();
   els.hellosBadge.textContent = unseen.length ? unseen.length + " new" : String(conversations.length);
@@ -1276,6 +1312,7 @@ function renderHellos() {
 }
 
 function scrollToInbox(markSeen) {
+  if (state.user) setTab("messages", true);
   els.hellosPanel.scrollIntoView({ behavior: "smooth", block: "start" });
   if (markSeen) {
     markReceivedSeen();
@@ -1336,11 +1373,7 @@ async function sendThreadMessage(key) {
     renderHellos();
     return;
   }
-  if (!state.disclaimer) {
-    state.threadStatus[key] = "Please acknowledge the Airport Safety & Liability notice at the bottom of the page before sending.";
-    renderHellos();
-    return;
-  }
+  if (!requireSafety(() => sendThreadMessage(key))) return;
   state.threadStatus[key] = "Sending…";
   renderHellos();
   try {
@@ -1605,6 +1638,7 @@ function applySharedLink() {
     setupTravelDate();
   }
 
+  state.fromSharedLink = true;
   state.airportQuery = rawAirport;
   els.airportInput.value = rawAirport;
   matchesLoadedFor = {};
@@ -1624,4 +1658,208 @@ if (els.shareLayoverBtn) els.shareLayoverBtn.addEventListener("click", shareMyLa
 try { state.token = localStorage.getItem(TOKEN_KEY); } catch {}
 applySharedLink();
 if (state.token) refreshMe().then(() => { if (state.token) startHelloPolling(); });
+else { document.body.classList.remove("booting"); render(); }
 
+
+// ---------------------------------------------------------------------------
+// Simplified signed-in workspace: Messages / Matches / My Layover tabs.
+// ---------------------------------------------------------------------------
+const TAB_KEY = "meetport_active_tab";
+
+function isSignedInView() {
+  return !!state.user || (!!state.token && document.body.classList.contains("booting"));
+}
+
+function hasConversations() {
+  return ((state.hellos.received || []).length + (state.hellos.sent || []).length) > 0;
+}
+
+function hasLayover() {
+  return (state.myLayovers || []).length > 0 || !!state.liveLayover;
+}
+
+// Bring the saved layover back into the form so Matches works right after sign-in or reload.
+function restoreLayoverIntoForm() {
+  if (!state.user || state.airportQuery.trim() || state.fromSharedLink) return;
+  const mine = state.myLayovers || [];
+  const l = state.liveLayover || mine.find((x) => x.mode !== "upcoming") || mine[0];
+  if (!l || !l.airport_code) return;
+  state.airportQuery = l.airport_code;
+  els.airportInput.value = l.airport_code;
+  if (l.flight_number && !state.flight) { state.flight = l.flight_number; els.flightInput.value = l.flight_number; }
+  if (l.gate && !state.gate) { state.gate = l.gate; els.gateInput.value = l.gate; }
+  if (l.window_type) { state.window = l.window_type; els.windowSelect.value = l.window_type; }
+  if (l.mode === "upcoming") {
+    state.mode = "upcoming";
+    state.matchFilter = "upcoming";
+    if (l.travel_date) { state.travelDate = l.travel_date; setupTravelDate(); }
+  } else {
+    state.mode = "live";
+    state.matchFilter = "live";
+  }
+  matchesLoadedFor = {};
+}
+
+function chooseLandingTab() {
+  if (state.landed || !state.user) return;
+  state.landed = true;
+  let saved = null;
+  try { saved = sessionStorage.getItem(TAB_KEY); } catch {}
+  if (state.fromSharedLink) state.activeTab = "matches";
+  else if (saved === "messages" || saved === "matches" || saved === "layover") state.activeTab = saved;
+  else if (hasConversations()) state.activeTab = "messages";
+  else if (hasLayover() || state.airportQuery.trim()) state.activeTab = "matches";
+  else state.activeTab = "layover";
+}
+
+function setTab(tab, userAction) {
+  if (tab !== "messages" && tab !== "matches" && tab !== "layover") return;
+  state.activeTab = tab;
+  if (userAction) {
+    state.tabChosen = true;
+    state.landed = true;
+    try { sessionStorage.setItem(TAB_KEY, tab); } catch {}
+  }
+  applyLayout();
+  if (userAction) window.scrollTo({ top: 0, behavior: "smooth" });
+  if (tab === "messages") {
+    markReceivedSeen();
+  }
+}
+
+function placeSignin() {
+  const block = els.emailSignin;
+  if (!block) return;
+  const target = state.user ? els.profileSigninSlot : els.joinSlot;
+  if (target && block.parentElement !== target) target.appendChild(block);
+}
+
+function applyLayout() {
+  const signedIn = !!state.user;
+  const body = document.body;
+  const booting = body.classList.contains("booting") && !signedIn;
+  if (signedIn || booting) body.classList.add("signed-in");
+  else body.classList.remove("signed-in");
+  if (signedIn) body.classList.remove("booting");
+  ["messages", "matches", "layover"].forEach((t) => body.classList.toggle("tab-" + t, signedIn && state.activeTab === t));
+  if (els.appTabs) {
+    els.appTabs.querySelectorAll(".app-tab").forEach((btn) => {
+      const on = btn.dataset.tab === state.activeTab;
+      btn.setAttribute("aria-selected", String(on));
+      btn.tabIndex = on ? 0 : -1;
+    });
+  }
+  placeSignin();
+}
+
+function updateTabBadge() {
+  const badge = els.tabMessagesBadge;
+  if (!badge) return;
+  const unseen = state.user ? unseenReceived().length : 0;
+  const total = state.user ? buildConversations().length : 0;
+  badge.textContent = unseen ? String(unseen) : String(total);
+  badge.classList.toggle("hidden", !unseen && !total);
+  badge.classList.toggle("is-new", unseen > 0);
+  badge.setAttribute("aria-label", unseen ? unseen + " new" : total + " conversations");
+}
+
+if (els.appTabs) {
+  els.appTabs.addEventListener("click", (e) => {
+    const btn = e.target.closest(".app-tab");
+    if (btn) setTab(btn.dataset.tab, true);
+  });
+  els.appTabs.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const tabs = ["messages", "matches", "layover"];
+    const i = tabs.indexOf(state.activeTab);
+    const next = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+    setTab(next, true);
+    const el = els.appTabs.querySelector('[data-tab="' + next + '"]');
+    if (el) el.focus();
+  });
+}
+document.addEventListener("click", (e) => {
+  const go = e.target.closest("[data-goto-tab]");
+  if (go) setTab(go.dataset.gotoTab, true);
+});
+if (els.howToggle) {
+  els.howToggle.addEventListener("click", () => {
+    const open = document.body.classList.toggle("show-how");
+    els.howToggle.setAttribute("aria-expanded", String(open));
+    els.howToggle.textContent = open ? "Hide how it works" : "How it works";
+    if (open && els.howSection) els.howSection.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// One-time Safety & Liability notice (modal).
+// ---------------------------------------------------------------------------
+const SAFETY_KEY = "meetport_safety_accepted_v1";
+let safetyPendingAction = null;
+let safetyReturnFocus = null;
+
+function safetyAccepted() {
+  try { return localStorage.getItem(SAFETY_KEY) === "1"; } catch { return !!state.disclaimer; }
+}
+state.disclaimer = safetyAccepted();
+
+function openSafetyModal(pendingAction) {
+  safetyPendingAction = typeof pendingAction === "function" ? pendingAction : null;
+  safetyReturnFocus = document.activeElement;
+  const accepted = safetyAccepted();
+  // Reopened from the footer after accepting: just show the notice with a Close button.
+  els.safetyAgreeBtn.classList.toggle("hidden", accepted && !safetyPendingAction);
+  els.safetyCloseBtn.classList.toggle("hidden", !(accepted && !safetyPendingAction));
+  els.safetyCancelBtn.classList.toggle("hidden", accepted && !safetyPendingAction);
+  els.safetyModal.classList.remove("hidden");
+  document.body.classList.add("modal-open");
+  const focusTarget = accepted && !safetyPendingAction ? els.safetyCloseBtn : els.safetyAgreeBtn;
+  setTimeout(() => focusTarget.focus(), 30);
+}
+
+function closeSafetyModal() {
+  els.safetyModal.classList.add("hidden");
+  document.body.classList.remove("modal-open");
+  safetyPendingAction = null;
+  if (safetyReturnFocus && typeof safetyReturnFocus.focus === "function") {
+    try { safetyReturnFocus.focus({ preventScroll: true }); } catch {}
+  }
+  safetyReturnFocus = null;
+}
+
+// Returns true if the traveler has already accepted; otherwise shows the notice once
+// and runs the pending action automatically after they agree.
+function requireSafety(pendingAction) {
+  if (safetyAccepted()) { state.disclaimer = true; return true; }
+  openSafetyModal(pendingAction);
+  return false;
+}
+
+function agreeSafety() {
+  try { localStorage.setItem(SAFETY_KEY, "1"); } catch {}
+  state.disclaimer = true;
+  const pending = safetyPendingAction;
+  closeSafetyModal();
+  render();
+  if (pending) pending();
+}
+
+if (els.safetyAgreeBtn) {
+  els.safetyAgreeBtn.addEventListener("click", agreeSafety);
+  els.safetyCloseBtn.addEventListener("click", closeSafetyModal);
+  els.safetyCancelBtn.addEventListener("click", closeSafetyModal);
+  els.safetyNoticeLink.addEventListener("click", () => openSafetyModal(null));
+  els.safetyModal.addEventListener("click", (e) => { if (e.target === els.safetyModal) closeSafetyModal(); });
+  document.addEventListener("keydown", (e) => {
+    if (els.safetyModal.classList.contains("hidden")) return;
+    if (e.key === "Escape") { e.preventDefault(); closeSafetyModal(); return; }
+    if (e.key === "Tab") {
+      const focusables = [...els.safetyModal.querySelectorAll("button")].filter((b) => !b.classList.contains("hidden"));
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  });
+}

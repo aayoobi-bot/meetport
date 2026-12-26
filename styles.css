@@ -915,3 +915,165 @@ body {
   .chat-row { max-width: 88%; }
   .chat-thread { max-height: 340px; }
 }
+
+/* ==========================================================================
+   Simplified layout (2026-12-26f): signed-out join card, signed-in tabs,
+   one-time Safety & Liability modal.
+   ========================================================================== */
+
+/* Signed-out: airy join card right under the hero */
+.join-section { margin: 0 auto 28px; }
+.join-card { padding: 28px 26px; margin-bottom: 0; }
+.join-card h2 { margin: 0 0 4px; font-size: 1.25rem; }
+.join-card .muted { margin-bottom: 16px; }
+.join-card .email-signin { margin: 0; padding: 0; border: none; background: transparent; }
+.join-card .signin-actions .btn { min-width: 180px; }
+.video-section { margin-top: 0; margin-bottom: 28px; }
+body:not(.signed-in) main { padding-top: 4px; }
+body:not(.signed-in) .card { margin-bottom: 26px; }
+
+/* Signed-in workspace tabs */
+.app-tabs { display: none; }
+body.signed-in .app-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 14px;
+  padding-bottom: 4px;
+}
+.app-tabs-inner {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 4px;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+}
+.app-tab {
+  flex: 1 1 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
+}
+.app-tab:hover { color: var(--text); }
+.app-tab[aria-selected="true"] { background: var(--accent); color: #fff; }
+.app-tab:focus-visible, .how-toggle:focus-visible, .modal .btn:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 2px; }
+.tab-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 20px; padding: 0 6px; height: 20px; border-radius: 999px;
+  background: var(--accent); color: #fff; font-size: 0.72rem; font-weight: 700;
+}
+.app-tab[aria-selected="true"] .tab-badge { background: #fff; color: var(--accent); }
+.tab-badge.is-new { background: #d97706; color: #fff; }
+.app-tab[aria-selected="true"] .tab-badge.is-new { background: #fbbf24; color: #3b2500; }
+.how-toggle { flex: 0 0 auto; font-size: 0.82rem; padding: 6px 2px; white-space: nowrap; }
+
+/* Signed-in: hide marketing hero, join card and demo video */
+body.signed-in .hero,
+body.signed-in .join-section { display: none; }
+body.signed-in .video-section { display: none; }
+body.signed-in.show-how .video-section { display: block; margin-top: 12px; }
+body.signed-in .global-pill { display: none; }
+body.signed-in main { padding-top: 12px; }
+
+/* Signed-in tab panels */
+body.signed-in .step-num { display: none; }
+body.signed-in.tab-messages .layover-card,
+body.signed-in.tab-messages .profile-card,
+body.signed-in.tab-matches .layover-card,
+body.signed-in.tab-matches .profile-card { display: none; }
+body.signed-in.tab-layover .matches-card { display: none; }
+
+body.signed-in.tab-messages .matches-card,
+body.signed-in.tab-messages .hellos-panel {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  margin: 0;
+}
+body.signed-in.tab-messages #matchesHead,
+body.signed-in.tab-messages .match-filters,
+body.signed-in.tab-messages .matches-empty,
+body.signed-in.tab-messages .matches-grid { display: none !important; }
+body.signed-in.tab-messages .hellos-panel { border-top: none; }
+body.signed-in.tab-messages .hellos-live-note { margin-top: 2px; }
+body.signed-in.tab-matches .hellos-panel { display: none !important; }
+.messages-empty { margin-top: 8px; }
+.messages-empty .link-btn { font-size: inherit; padding: 0; }
+
+body.signed-in .profile-card .email-signin { background: var(--bg); }
+body.booting main, body.booting .app-tabs { visibility: hidden; }
+
+@media (max-width: 480px) {
+  .app-tab { font-size: 0.86rem; padding: 10px 6px; }
+  body.signed-in .app-tabs { padding-top: 10px; }
+  .join-card { padding: 22px 18px; }
+  .join-card .signin-actions .btn { width: 100%; }
+}
+
+/* Footer */
+.footer-links {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+  gap: 6px 18px; margin-top: 8px;
+}
+.footer-links a, .footer-links .link-btn {
+  color: var(--muted); font-size: 0.8rem; font-weight: 500; text-decoration: none;
+}
+.footer-links a:hover, .footer-links .link-btn:hover { color: var(--accent); text-decoration: underline; }
+
+/* Safety & Liability modal */
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 2000;
+  background: rgba(15, 23, 42, 0.45);
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+  animation: modalFade 0.18s ease-out;
+}
+@keyframes modalFade { from { opacity: 0; } to { opacity: 1; } }
+.modal {
+  width: 100%; max-width: 440px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  background: #fff;
+  border-radius: 18px;
+  padding: 24px 22px 20px;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28);
+}
+.modal:focus { outline: none; }
+.modal h2 { margin: 0 0 12px; font-size: 1.15rem; letter-spacing: -0.01em; }
+.modal .safety-list { margin-bottom: 10px; }
+.modal .fine-print { margin: 0 0 16px; }
+.modal-actions { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.modal-actions .btn { width: 100%; padding: 12px 16px; font-size: 0.95rem; }
+.modal-actions .link-btn { align-self: center; }
+body.modal-open { overflow: hidden; }
+
+
+/* Legal pages */
+.legal-page { padding-top: 28px; }
+.legal-page h1 { margin: 0 0 4px; font-size: 1.6rem; letter-spacing: -0.02em; }
+.legal-page h2 { margin: 22px 0 6px; font-size: 1.05rem; }
+.legal-page p { margin: 0 0 10px; }
+
+/* Messages tab: the tab itself is the heading; keep only a quiet Refresh */
+body.signed-in.tab-messages .hellos-head h3 { display: none; }
+body.signed-in.tab-messages .hellos-head { justify-content: flex-end; }
+body.signed-in.tab-messages .hellos-live-note { display: none; }
+body.signed-in.tab-messages .hello-banner { display: none; }
+body.modal-open .hello-banner { visibility: hidden; }
