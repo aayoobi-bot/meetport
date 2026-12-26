@@ -286,6 +286,7 @@ const els = {
   helloBanner: $("helloBanner"),
   helloBannerBtn: $("helloBannerBtn"),
   helloBannerClose: $("helloBannerClose"),
+  messagePops: $("messagePops"),
   modeLiveBtn: $("modeLiveBtn"),
   modeUpcomingBtn: $("modeUpcomingBtn"),
   modeHint: $("modeHint"),
@@ -801,6 +802,420 @@ function addOtherInterest() {
 
 els.phoneBtn.addEventListener("click", () => { state.phone = !state.phone; render(); });
 
+// ---------------------------------------------------------------------------
+// Voice messages (WhatsApp-style audio notes) + voice typing (dictation).
+// ---------------------------------------------------------------------------
+const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+const VOICE_MAX_SECONDS = 60;
+const VOICE_MAX_BASE64 = 600 * 1024;
+const ICON_MIC = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>';
+const ICON_WAVE = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4 10h2v4H4v-4zm3.5-3h2v10h-2V7zM11 4h2v16h-2V4zm3.5 3h2v10h-2V7zM18 10h2v4h-2v-4z"/></svg>';
+
+const voiceRec = { key: null, recorder: null, stream: null, chunks: [], startedAt: 0, timer: null, seconds: 0, stopping: false, pending: null };
+const dictation = { key: null, rec: null, base: "", listening: false };
+
+function threadRoot() { return els.threadView || els.conversations; }
+function threadInputEl(key) {
+  const sel = '[data-thread-input="' + CSS.escape(key) + '"]';
+  return (els.threadView && els.threadView.querySelector(sel)) || (els.conversations && els.conversations.querySelector(sel)) || null;
+}
+function threadFormEl(key) {
+  const sel = '[data-thread-form="' + CSS.escape(key) + '"]';
+  return (els.threadView && els.threadView.querySelector(sel)) || (els.conversations && els.conversations.querySelector(sel)) || null;
+}
+function formatVoiceTime(sec) {
+  sec = Math.max(0, Math.round(Number(sec) || 0));
+  return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+}
+function canRecordVoice() {
+  return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+}
+function pickRecorderMime() {
+  const candidates = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/ogg"];
+  if (!window.MediaRecorder || typeof MediaRecorder.isTypeSupported !== "function") return "";
+  for (const c of candidates) {
+    try { if (MediaRecorder.isTypeSupported(c)) return c; } catch {}
+  }
+  return "";
+}
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const s = String(reader.result || "");
+      resolve(s.slice(s.indexOf(",") + 1));
+    };
+    reader.onerror = () => reject(new Error("Couldn't read the recording."));
+    reader.readAsDataURL(blob);
+  });
+}
+function setThreadStatus(key, text) {
+  state.threadStatus[key] = text || "";
+  const form = threadFormEl(key);
+  const article = form && form.closest(".conversation");
+  if (!article) { renderHellos(); return; }
+  let p = article.querySelector(".chat-reply-status");
+  if (!text) { if (p) p.remove(); return; }
+  if (!p) {
+    p = document.createElement("p");
+    p.className = "fine-print chat-reply-status";
+    p.setAttribute("role", "status");
+    form.insertAdjacentElement("afterend", p);
+  }
+  p.textContent = text;
+}
+
+function stopStream(stream) {
+  if (stream) stream.getTracks().forEach((t) => { try { t.stop(); } catch {} });
+}
+
+async function startVoiceRecording(key) {
+  if (voiceRec.key) return;
+  stopDictation();
+  if (!canRecordVoice()) {
+    setThreadStatus(key, "Voice messages aren't supported in this browser. You can still type a message.");
+    return;
+  }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (e) {
+    const denied = e && (e.name === "NotAllowedError" || e.name === "SecurityError" || e.name === "PermissionDeniedError");
+    setThreadStatus(key, denied
+      ? "Microphone access is off. Allow the microphone for MeetPort in your browser settings to send voice messages."
+      : "No microphone is available right now. You can still type a message.");
+    return;
+  }
+  const mime = pickRecorderMime();
+  let recorder;
+  try {
+    recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+  } catch {
+    try { recorder = new MediaRecorder(stream); } catch {
+      stopStream(stream);
+      setThreadStatus(key, "Voice recording isn't available in this browser. You can still type a message.");
+      return;
+    }
+  }
+  Object.assign(voiceRec, { key, recorder, stream, chunks: [], startedAt: Date.now(), seconds: 0, stopping: false });
+  recorder.addEventListener("dataavailable", (e) => { if (e.data && e.data.size) voiceRec.chunks.push(e.data); });
+  recorder.addEventListener("stop", onRecordingStopped);
+  try { recorder.start(250); } catch { recorder.start(); }
+  state.threadStatus[key] = "";
+  voiceRec.timer = setInterval(() => {
+    voiceRec.seconds = Math.floor((Date.now() - voiceRec.startedAt) / 1000);
+    const t = threadRoot().querySelector(".rec-timer");
+    if (t) t.textContent = formatVoiceTime(Math.min(voiceRec.seconds, VOICE_MAX_SECONDS));
+    if (voiceRec.seconds >= VOICE_MAX_SECONDS) finishVoiceRecording(false);
+  }, 250);
+  renderHellos();
+}
+
+// Stops the recorder. send=true queues the note for sending; otherwise it is discarded.
+function finishVoiceRecording(send) {
+  if (!voiceRec.recorder || voiceRec.stopping) return;
+  voiceRec.stopping = true;
+  voiceRec.sendAfterStop = !!send;
+  voiceRec.seconds = Math.min(VOICE_MAX_SECONDS, Math.max(1, Math.round((Date.now() - voiceRec.startedAt) / 1000)));
+  clearInterval(voiceRec.timer);
+  voiceRec.timer = null;
+  try {
+    if (voiceRec.recorder.state !== "inactive") voiceRec.recorder.stop();
+    else onRecordingStopped();
+  } catch {
+    onRecordingStopped();
+  }
+}
+
+async function onRecordingStopped() {
+  const key = voiceRec.key;
+  const send = !!voiceRec.sendAfterStop;
+  const chunks = voiceRec.chunks;
+  const type = (voiceRec.recorder && voiceRec.recorder.mimeType) || (chunks[0] && chunks[0].type) || "audio/webm";
+  const seconds = voiceRec.seconds;
+  stopStream(voiceRec.stream);
+  clearInterval(voiceRec.timer);
+  Object.assign(voiceRec, { key: null, recorder: null, stream: null, chunks: [], timer: null, stopping: false, sendAfterStop: false });
+  if (!send) {
+    if (key) state.threadStatus[key] = "";
+    renderHellos();
+    return;
+  }
+  const blob = new Blob(chunks, { type });
+  if (!blob.size) {
+    state.threadStatus[key] = "That recording was empty. Please try again.";
+    renderHellos();
+    return;
+  }
+  let b64;
+  try { b64 = await blobToBase64(blob); } catch (e) {
+    state.threadStatus[key] = e.message;
+    renderHellos();
+    return;
+  }
+  if (b64.length > VOICE_MAX_BASE64) {
+    state.threadStatus[key] = "That voice message is too large. Please record a shorter one.";
+    renderHellos();
+    return;
+  }
+  voiceRec.pending = { key, audioBase64: b64, audioMime: type, audioDurationSec: seconds };
+  renderHellos();
+  sendPendingVoice();
+}
+
+async function sendPendingVoice() {
+  const note = voiceRec.pending;
+  if (!note || !state.user) return;
+  if (!requireSafety(() => sendPendingVoice())) return;
+  const conv = buildConversations().find((c) => String(c.id) === String(note.key));
+  if (!conv) { voiceRec.pending = null; return; }
+  voiceRec.pending = null;
+  state.threadStatus[note.key] = "Sending voice message…";
+  renderHellos();
+  try {
+    await api("/api/hellos", {
+      method: "POST",
+      body: JSON.stringify({
+        to_user_id: conv.id,
+        airport_code: conv.airport,
+        message: "Voice message",
+        audioBase64: note.audioBase64,
+        audioMime: note.audioMime,
+        audioDurationSec: note.audioDurationSec,
+      }),
+    });
+    state.threadStatus[note.key] = "";
+    markReceivedSeen();
+    await pollHellos(true);
+  } catch (e) {
+    state.threadStatus[note.key] = e.message || "Couldn't send your voice message. Please try again.";
+  }
+  renderHellos();
+}
+
+// ---- Dictation (voice typing) ----
+function stopDictation() {
+  if (dictation.rec) {
+    try { dictation.rec.stop(); } catch {}
+  }
+}
+function setDictationUi(key, on) {
+  const btn = threadRoot().querySelector('[data-dictate="' + CSS.escape(key) + '"]');
+  if (btn) {
+    btn.classList.toggle("is-listening", on);
+    btn.setAttribute("aria-pressed", String(on));
+  }
+  const input = threadInputEl(key);
+  if (input) input.placeholder = on ? "Listening..." : "Type a message...";
+  const hint = threadRoot().querySelector(".dictate-hint");
+  if (hint) hint.classList.toggle("hidden", !on);
+}
+function startDictation(key) {
+  if (!SpeechRecognitionCtor) return;
+  if (dictation.listening && dictation.key === key) { stopDictation(); return; }
+  stopDictation();
+  const input = threadInputEl(key);
+  const rec = new SpeechRecognitionCtor();
+  rec.interimResults = true;
+  rec.continuous = false;
+  rec.lang = navigator.language || "en-US";
+  dictation.key = key;
+  dictation.rec = rec;
+  dictation.base = ((input ? input.value : state.threadDrafts[key]) || "").trim();
+  rec.onstart = () => { dictation.listening = true; setDictationUi(key, true); };
+  rec.onresult = (e) => {
+    let text = "";
+    for (let i = 0; i < e.results.length; i++) text += e.results[i][0].transcript;
+    text = text.trim();
+    const value = (dictation.base ? dictation.base + " " : "") + text;
+    state.threadDrafts[key] = value.slice(0, 500);
+    const el = threadInputEl(key);
+    if (el) {
+      el.value = state.threadDrafts[key];
+      try { el.setSelectionRange(el.value.length, el.value.length); } catch {}
+    }
+  };
+  rec.onerror = (e) => {
+    const err = e && e.error;
+    if (err === "not-allowed" || err === "service-not-allowed") {
+      setThreadStatus(key, "Microphone access is off. Allow the microphone to use voice typing.");
+    } else if (err === "no-speech") {
+      setThreadStatus(key, "Didn't catch that. Tap Voice type and try again.");
+    } else if (err && err !== "aborted") {
+      setThreadStatus(key, "Voice typing isn't available right now. You can still type.");
+    }
+  };
+  rec.onend = () => {
+    dictation.listening = false;
+    dictation.rec = null;
+    setDictationUi(key, false);
+    const el = threadInputEl(key);
+    if (el) el.focus({ preventScroll: true });
+  };
+  try {
+    rec.start();
+    dictation.listening = true;
+    setDictationUi(key, true);
+    state.threadStatus[key] = "";
+  } catch {
+    dictation.listening = false;
+    dictation.rec = null;
+  }
+}
+
+// ---- Compose bar markup ----
+function composeBarHtml(key, first, draft) {
+  const recording = voiceRec.key === key;
+  const listening = dictation.listening && dictation.key === key;
+  const normal =
+    '<div class="chat-compose-normal' + (recording ? " hidden" : "") + '">' +
+      (SpeechRecognitionCtor
+        ? '<button type="button" class="chat-icon-btn chat-dictate' + (listening ? " is-listening" : "") + '" data-dictate="' + escapeHtml(key) + '" aria-label="Voice type" title="Voice type" aria-pressed="' + String(listening) + '">' + ICON_WAVE + "</button>"
+        : "") +
+      '<label class="sr-only" for="thread-' + escapeHtml(key) + '">Message ' + escapeHtml(first) + "</label>" +
+      '<input type="text" id="thread-' + escapeHtml(key) + '" class="chat-reply-input" data-thread-input="' + escapeHtml(key) + '" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="' + (listening ? "Listening..." : "Type a message...") + '" value="' + escapeHtml(draft) + '" />' +
+      (canRecordVoice()
+        ? '<button type="button" class="chat-icon-btn chat-record" data-record="' + escapeHtml(key) + '" aria-label="Record voice message" title="Record voice message">' + ICON_MIC + "</button>"
+        : "") +
+      '<button type="submit" class="btn btn-primary chat-reply-send">Send</button>' +
+    "</div>";
+  const recBar =
+    '<div class="chat-recording' + (recording ? "" : " hidden") + '" role="group" aria-label="Recording voice message">' +
+      '<button type="button" class="chat-icon-btn rec-cancel" data-record-cancel="' + escapeHtml(key) + '" aria-label="Cancel recording">&times;</button>' +
+      '<span class="rec-dot" aria-hidden="true"></span>' +
+      '<span class="rec-timer" aria-live="off">' + formatVoiceTime(recording ? Math.min(voiceRec.seconds, VOICE_MAX_SECONDS) : 0) + "</span>" +
+      '<span class="rec-label">Recording…</span>' +
+      '<button type="button" class="btn btn-primary rec-send" data-record-send="' + escapeHtml(key) + '">Send voice</button>' +
+    "</div>";
+  return normal + recBar;
+}
+
+function voiceNoteHtml(m) {
+  const dur = Number(m.audioDurationSec) || 0;
+  return '<div class="voice-note">' +
+    '<audio controls playsinline preload="metadata" data-audio-id="' + escapeHtml(m.id) + '" src="' + escapeHtml(m.audioUrl) + '" aria-label="Voice message' + (dur ? ", " + dur + " seconds" : "") + '"></audio>' +
+    (dur ? '<span class="voice-dur">' + formatVoiceTime(dur) + "</span>" : "") +
+  "</div>";
+}
+
+// Keep <audio> elements that are playing (or paused mid-way) alive across re-renders.
+function captureAudioNodes(root) {
+  const saved = [];
+  if (!root) return saved;
+  root.querySelectorAll("audio[data-audio-id]").forEach((a) => {
+    if (!a.paused || a.currentTime > 0) saved.push(a);
+  });
+  return saved;
+}
+function restoreAudioNodes(root, saved) {
+  if (!root || !saved.length) return;
+  saved.forEach((old) => {
+    const fresh = root.querySelector('audio[data-audio-id="' + CSS.escape(old.dataset.audioId) + '"]');
+    if (fresh && fresh !== old) fresh.replaceWith(old);
+  });
+}
+
+[els.conversations, els.threadView].filter(Boolean).forEach((root) => {
+  root.addEventListener("click", (e) => {
+    const dictate = e.target.closest("[data-dictate]");
+    if (dictate) { startDictation(dictate.dataset.dictate); return; }
+    const rec = e.target.closest("[data-record]");
+    if (rec) { startVoiceRecording(rec.dataset.record); return; }
+    if (e.target.closest("[data-record-cancel]")) { finishVoiceRecording(false); return; }
+    if (e.target.closest("[data-record-send]")) { finishVoiceRecording(true); return; }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Individual floating message pop-ups: one card per sender.
+// ---------------------------------------------------------------------------
+const POPUP_MAX = 3;
+const messagePops = new Map(); // senderId -> { senderId, name, airport, snippet, at, ids: [] }
+const popupDismissedIds = new Set();
+let popupSeeded = false;
+
+function popupSnippet(h) {
+  if (h.hasAudio) return "🎤 Voice message";
+  return h.message || "Said hello";
+}
+function threadIsOpen(senderId) {
+  return !!state.openThread && String(state.openThread) === String(senderId) && state.activeTab === "messages";
+}
+function queueMessagePops(list) {
+  (list || []).forEach((h) => {
+    const sid = String(h.from_user_id || "");
+    if (!sid || popupDismissedIds.has(h.id)) return;
+    if (threadIsOpen(sid)) return;
+    const cur = messagePops.get(sid);
+    if (cur) {
+      if (!cur.ids.includes(h.id)) cur.ids.push(h.id);
+      if (String(h.created_at || "") >= String(cur.at || "")) {
+        cur.snippet = popupSnippet(h);
+        cur.at = h.created_at;
+        cur.airport = h.airport_code || cur.airport;
+      }
+      if (h.from_name) cur.name = h.from_name;
+    } else {
+      messagePops.set(sid, { senderId: sid, name: h.from_name || "A traveler", airport: h.airport_code || "", snippet: popupSnippet(h), at: h.created_at || "", ids: [h.id] });
+    }
+  });
+}
+function seedMessagePops() {
+  if (popupSeeded || !state.user) return;
+  popupSeeded = true;
+  queueMessagePops(unseenReceived());
+}
+function clearPopsForSender(senderId) {
+  const cur = messagePops.get(String(senderId));
+  if (cur) cur.ids.forEach((id) => popupDismissedIds.add(id));
+  messagePops.delete(String(senderId));
+}
+function renderMessagePops() {
+  const host = els.messagePops;
+  if (!host) return;
+  if (!state.user) messagePops.clear();
+  [...messagePops.keys()].forEach((sid) => { if (threadIsOpen(sid)) clearPopsForSender(sid); });
+  const cards = [...messagePops.values()].sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, POPUP_MAX);
+  const sig = cards.map((c) => c.senderId + ":" + c.ids.length + ":" + c.snippet).join("|");
+  if (host.dataset.sig === sig) return;
+  host.dataset.sig = sig;
+  host.innerHTML = cards.map((c) => {
+    const extra = c.ids.length > 1 ? '<span class="msg-pop-count">' + c.ids.length + " new</span>" : "";
+    return '<div class="msg-pop" role="status">' +
+      '<button type="button" class="msg-pop-open" data-pop-open="' + escapeHtml(c.senderId) + '">' +
+        '<span class="conversation-avatar msg-pop-avatar" aria-hidden="true">' + escapeHtml(initials(c.name)) + "</span>" +
+        '<span class="msg-pop-main">' +
+          '<span class="msg-pop-top"><span class="msg-pop-name">' + escapeHtml(c.name) + "</span>" +
+            (c.airport ? '<span class="msg-pop-airport">' + escapeHtml(c.airport) + "</span>" : "") + extra + "</span>" +
+          '<span class="msg-pop-snippet">' + escapeHtml(c.snippet) + "</span>" +
+        "</span>" +
+      "</button>" +
+      '<button type="button" class="msg-pop-close" data-pop-close="' + escapeHtml(c.senderId) + '" aria-label="Dismiss message from ' + escapeHtml(c.name) + '">&times;</button>' +
+    "</div>";
+  }).join("");
+  host.classList.toggle("hidden", cards.length === 0);
+}
+if (els.messagePops) {
+  els.messagePops.addEventListener("click", (e) => {
+    const close = e.target.closest("[data-pop-close]");
+    if (close) {
+      clearPopsForSender(close.dataset.popClose);
+      renderMessagePops();
+      return;
+    }
+    const open = e.target.closest("[data-pop-open]");
+    if (open) {
+      const sid = open.dataset.popOpen;
+      clearPopsForSender(sid);
+      state.openThread = String(sid);
+      setTab("messages", true);
+      renderHellos();
+      renderMessagePops();
+      window.scrollTo({ top: 0 });
+    }
+  });
+}
+
 render();
 
 // ---------------------------------------------------------------------------
@@ -1008,6 +1423,8 @@ async function signOut() {
   state.myLayovers = [];
   state.hellos = { sent: [], received: [] };
   state.threadDrafts = {};
+  messagePops.clear();
+  popupSeeded = false;
   state.threadStatus = {};
   stopHelloPolling();
   try { localStorage.removeItem(TOKEN_KEY); } catch {}
@@ -1178,7 +1595,7 @@ function markReceivedSeen() {
   if (changed) saveSeenHellos(seen);
 }
 function hellosSignature(h) {
-  const ids = (list) => (list || []).map((x) => x.id).join(",");
+  const ids = (list) => (list || []).map((x) => x.id + (x.hasAudio ? "a" : "")).join(",");
   return ids(h && h.received) + "|" + ids(h && h.sent);
 }
 
@@ -1207,12 +1624,12 @@ function buildConversations() {
   };
   (state.hellos.received || []).forEach((h) => {
     const c = touch(h.from_user_id, h.from_name, h.from_headline);
-    c.messages.push({ id: h.id, mine: false, message: h.message, created_at: h.created_at, airport_code: h.airport_code });
+    c.messages.push({ id: h.id, mine: false, message: h.message, created_at: h.created_at, airport_code: h.airport_code, hasAudio: !!h.hasAudio, audioUrl: h.audioUrl || "", audioDurationSec: h.audioDurationSec || 0 });
     if (h.airport_code) c.airports.push(h.airport_code);
   });
   (state.hellos.sent || []).forEach((h) => {
     const c = touch(h.to_user_id, h.to_name, h.to_headline);
-    c.messages.push({ id: h.id, mine: true, message: h.message, created_at: h.created_at, airport_code: h.airport_code });
+    c.messages.push({ id: h.id, mine: true, message: h.message, created_at: h.created_at, airport_code: h.airport_code, hasAudio: !!h.hasAudio, audioUrl: h.audioUrl || "", audioDurationSec: h.audioDurationSec || 0 });
     if (h.airport_code) c.airports.push(h.airport_code);
   });
   const list = [...map.values()];
@@ -1231,8 +1648,10 @@ function chatBubble(m, unseenIds) {
   const fresh = !m.mine && (unseenIds.has(m.id) || state.freshHelloIds.has(m.id));
   const clock = helloClock(m);
   return '<div class="chat-row ' + (m.mine ? "chat-mine" : "chat-theirs") + '">' +
-    '<div class="chat-bubble' + (fresh ? " chat-new" : "") + '">' +
-      (m.message ? escapeHtml(m.message) : '<em>' + (m.mine ? "You said hello" : "Said hello") + "</em>") +
+    '<div class="chat-bubble' + (fresh ? " chat-new" : "") + (m.hasAudio && m.audioUrl ? " chat-bubble-voice" : "") + '">' +
+      (m.hasAudio && m.audioUrl
+        ? voiceNoteHtml(m) + (m.message && m.message !== "Voice message" ? '<div class="voice-caption">' + escapeHtml(m.message) + "</div>" : "")
+        : (m.message ? escapeHtml(m.message) : '<em>' + (m.mine ? "You said hello" : "Said hello") + "</em>")) +
     "</div>" +
     '<span class="chat-time">' + (m.mine ? "You" : "") + (m.mine && clock ? " · " : "") + escapeHtml(clock) + (fresh ? " · New" : "") + "</span>" +
   "</div>";
@@ -1242,7 +1661,7 @@ function conversationRow(c, unseenIds) {
   const key = String(c.id);
   const last = c.messages[c.messages.length - 1] || {};
   const unread = c.messages.filter((m) => !m.mine && (unseenIds.has(m.id) || state.freshHelloIds.has(m.id))).length;
-  const preview = (last.mine ? "You: " : "") + (last.message || (last.mine ? "You said hello" : "Said hello"));
+  const preview = (last.mine ? "You: " : "") + (last.hasAudio ? "🎤 Voice message" : (last.message || (last.mine ? "You said hello" : "Said hello")));
   return '<button type="button" class="convo-row' + (unread ? " has-new" : "") + '" data-open-thread="' + escapeHtml(key) + '">' +
     '<span class="conversation-avatar" aria-hidden="true">' + escapeHtml(initials(c.name)) + "</span>" +
     '<span class="convo-row-main">' +
@@ -1272,10 +1691,9 @@ function conversationCard(c, unseenIds) {
       c.messages.map((m) => chatBubble(m, unseenIds)).join("") +
     "</div>" +
     '<form class="chat-reply" data-thread-form="' + escapeHtml(key) + '">' +
-      '<label class="sr-only" for="thread-' + escapeHtml(key) + '">Message ' + escapeHtml(first) + "</label>" +
-      '<input type="text" id="thread-' + escapeHtml(key) + '" class="chat-reply-input" data-thread-input="' + escapeHtml(key) + '" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="Type a message..." value="' + escapeHtml(draft) + '" />' +
-      '<button type="submit" class="btn btn-primary chat-reply-send">Send</button>' +
+      composeBarHtml(key, first, draft) +
     "</form>" +
+    '<p class="fine-print dictate-hint' + (dictation.listening && dictation.key === key ? "" : " hidden") + '" aria-live="polite"><span class="dictate-pulse" aria-hidden="true"></span>Listening... speak now, then tap Send.</p>' +
     (status ? '<p class="fine-print chat-reply-status" role="status">' + escapeHtml(status) + "</p>" : "") +
   "</article>";
 }
@@ -1322,6 +1740,8 @@ function renderHellos() {
   updateTabBadge();
   if (!signedIn) {
     els.helloBanner.classList.add("hidden");
+    messagePops.clear();
+    renderMessagePops();
     return;
   }
   const unseen = unseenReceived();
@@ -1343,13 +1763,27 @@ function renderHellos() {
     lastHellosSignature = hellosSignature(state.hellos);
     return;
   }
+  seedMessagePops();
+  renderMessagePops();
   const focus = captureReplyFocus();
+  const savedAudio = captureAudioNodes(els.threadView);
+  const threadScroll = els.threadView && els.threadView.querySelector(".chat-thread");
+  const prevScroll = threadScroll ? threadScroll.scrollTop : 0;
+  const nearBottom = threadScroll ? (threadScroll.scrollHeight - threadScroll.scrollTop - threadScroll.clientHeight < 60) : true;
   if (open && els.threadView) {
-    els.threadView.innerHTML = conversationCard(open, unseenIds);
+    const html = conversationCard(open, unseenIds);
+    const unchanged = els.threadView.dataset.renderSig === html && els.threadView.querySelector(".conversation");
+    if (!unchanged) {
+      els.threadView.innerHTML = html;
+      els.threadView.dataset.renderSig = html;
+      restoreAudioNodes(els.threadView, savedAudio);
+    }
     els.threadView.classList.remove("hidden");
     els.conversations.classList.add("hidden");
     els.conversations.innerHTML = "";
-    els.threadView.querySelectorAll(".chat-thread").forEach((t) => { t.scrollTop = t.scrollHeight; });
+    if (!unchanged) {
+      els.threadView.querySelectorAll(".chat-thread").forEach((t) => { t.scrollTop = nearBottom ? t.scrollHeight : prevScroll; });
+    }
     const a = focus && els.threadView.querySelector('[data-thread-input="' + CSS.escape(focus.id) + '"]');
     if (a) {
       a.focus({ preventScroll: true });
@@ -1386,6 +1820,8 @@ async function pollHellos(manual) {
     state.hellos = next;
     if (!state.user && data.user) state.user = data.user;
     arrived.forEach((h) => state.freshHelloIds.add(h.id));
+    if (arrived.length) queueMessagePops(arrived);
+    renderMessagePops();
     if (changed || manual) renderHellos();
     if (arrived.length && els.hellosLiveNote) {
       els.hellosLiveNote.textContent = "New hello from " + (arrived[0].from_name || "a traveler") + " just arrived.";
@@ -1417,7 +1853,7 @@ async function sendThreadMessage(key) {
   if (!state.user) return;
   const conv = buildConversations().find((c) => String(c.id) === String(key));
   if (!conv) return;
-  const input = els.conversations.querySelector('[data-thread-input="' + CSS.escape(key) + '"]');
+  const input = threadInputEl(key);
   const text = ((input ? input.value : state.threadDrafts[key]) || "").trim();
   const first = String(conv.name).split(" ")[0];
   if (!text) {
@@ -1462,6 +1898,7 @@ async function sendThreadMessage(key) {
     const row = e.target.closest("[data-open-thread]");
     if (row) {
       state.openThread = row.dataset.openThread;
+      clearPopsForSender(state.openThread);
       renderHellos();
       window.scrollTo({ top: 0 });
       return;
@@ -1995,3 +2432,4 @@ applyLayout = function () {
   updateLiveBar();
   if (!state.user && state.setupOpen) closeSetupModal();
 };
+

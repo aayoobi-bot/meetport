@@ -54,7 +54,7 @@
   </script>
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=20261226g" />
+  <link rel="stylesheet" href="styles.css?v=20261226h" />
 </head>
 <body>
   <script>try{if(localStorage.getItem("meetport_session"))document.body.classList.add("signed-in","booting")}catch(e){}</script>
@@ -76,10 +76,11 @@
     </div>
   </header>
 
-  <div id="helloBanner" class="hello-banner hidden" role="status" aria-live="polite">
+  <div id="helloBanner" class="hello-banner hidden" role="status" aria-live="polite" hidden>
     <button type="button" id="helloBannerBtn" class="hello-banner-btn"></button>
     <button type="button" id="helloBannerClose" class="hello-banner-close" aria-label="Dismiss new hello notice">&times;</button>
   </div>
+  <div id="messagePops" class="msg-pops hidden" aria-live="polite" aria-label="New messages"></div>
 
   <section class="hero container">
     <h1>Step away from the screen. Share a real conversation.</h1>
@@ -342,6 +343,6 @@
 
   <div id="shareToast" class="share-toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=20261226g"></script>
+  <script src="app.js?v=20261226h"></script>
 </body>
 </html>
