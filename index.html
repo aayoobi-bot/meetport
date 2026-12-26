@@ -46,6 +46,22 @@
         </div>
       </div>
 
+      <div class="mode-toggle" role="group" aria-label="When is your layover?">
+        <button type="button" class="mode-pill active" id="modeLiveBtn" data-mode="live" aria-pressed="true">
+          <span class="mode-dot" aria-hidden="true"></span>At the Airport Now
+        </button>
+        <button type="button" class="mode-pill" id="modeUpcomingBtn" data-mode="upcoming" aria-pressed="false">
+          <span aria-hidden="true">🗓</span> Plan Ahead (Upcoming Trip)
+        </button>
+      </div>
+      <p class="mode-hint" id="modeHint">You're at the airport now — meet travelers who are here with you.</p>
+
+      <div class="field travel-date-field hidden" id="travelDateField">
+        <label for="travelDateInput">Travel Date</label>
+        <input id="travelDateInput" type="date" />
+        <p class="fine-print">Connect ahead of time with travelers who will be at this airport on the same day.</p>
+      </div>
+
       <div class="field field-airport">
         <label for="airportInput">Airport — Any Airport Worldwide</label>
         <input id="airportInput" type="text" list="airportList" autocomplete="off" spellcheck="false"
@@ -144,6 +160,12 @@
           <h2 id="matchesHeading">Travelers Near Your Gate</h2>
           <p class="muted" id="matchesSub">Top 3 travelers matched by gate, layover window, and shared interests.</p>
         </div>
+      </div>
+
+      <div id="matchFilters" class="match-filters hidden" role="group" aria-label="Show travelers">
+        <button type="button" class="filter-pill" data-filter="all" aria-pressed="false">All</button>
+        <button type="button" class="filter-pill active" data-filter="live" aria-pressed="true">Live Now</button>
+        <button type="button" class="filter-pill" data-filter="upcoming" aria-pressed="false">Upcoming</button>
       </div>
 
       <div id="matchesEmpty" class="empty-state">

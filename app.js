@@ -184,6 +184,10 @@ const state = {
   hellos: { sent: [], received: [] },
   liveLayover: null,
   signingIn: false,
+  mode: "live", // "live" = at the airport now, "upcoming" = plan ahead
+  travelDate: "",
+  matchFilter: "live", // Step 3 view: "all" | "live" | "upcoming"
+  myLayovers: [],
 };
 
 const $ = (id) => document.getElementById(id);
@@ -221,6 +225,12 @@ const els = {
   hellosPanel: $("hellosPanel"),
   hellosReceived: $("hellosReceived"),
   hellosSent: $("hellosSent"),
+  modeLiveBtn: $("modeLiveBtn"),
+  modeUpcomingBtn: $("modeUpcomingBtn"),
+  modeHint: $("modeHint"),
+  travelDateField: $("travelDateField"),
+  travelDateInput: $("travelDateInput"),
+  matchFilters: $("matchFilters"),
 };
 
 // Populate the worldwide airport list.
@@ -313,6 +323,37 @@ function getRankedMatches(airport) {
   }).sort((a, b) => b.score - a.score).slice(0, 3);
 }
 
+// Local calendar dates as YYYY-MM-DD.
+function localYmd(d) {
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function addDaysLocal(days) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return localYmd(d);
+}
+function formatTravelDate(ymd) {
+  if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return "";
+  const d = new Date(ymd + "T12:00:00");
+  if (isNaN(d)) return ymd;
+  return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+}
+function setupTravelDate() {
+  const today = addDaysLocal(0);
+  els.travelDateInput.min = today;
+  els.travelDateInput.max = addDaysLocal(180);
+  if (!state.travelDate || state.travelDate < today) state.travelDate = addDaysLocal(1);
+  els.travelDateInput.value = state.travelDate;
+}
+setupTravelDate();
+
+function setMode(mode) {
+  state.mode = mode === "upcoming" ? "upcoming" : "live";
+  state.matchFilter = state.mode;
+  matchesLoadedFor = {};
+  render();
+}
+
 function initials(name) {
   return name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
 }
@@ -335,6 +376,19 @@ function render() {
     const flight = state.flight.trim() ? " · Flight " + escapeHtml(state.flight.trim()) : "";
     const gate = state.gate.trim() ? " · Gate " + escapeHtml(state.gate.trim()) : "";
     els.airportSummary.innerHTML = "<strong>" + escapeHtml(place) + "</strong>" + flight + gate;
+  }
+
+  const upcomingMode = state.mode === "upcoming";
+  els.modeLiveBtn.classList.toggle("active", !upcomingMode);
+  els.modeLiveBtn.setAttribute("aria-pressed", String(!upcomingMode));
+  els.modeUpcomingBtn.classList.toggle("active", upcomingMode);
+  els.modeUpcomingBtn.setAttribute("aria-pressed", String(upcomingMode));
+  els.travelDateField.classList.toggle("hidden", !upcomingMode);
+  els.modeHint.textContent = upcomingMode
+    ? "Planning ahead — connect before you fly with travelers who will be at your airport on the same day."
+    : "You're at the airport now — meet travelers who are here with you.";
+  if (ready && upcomingMode && state.travelDate) {
+    els.airportSummary.innerHTML += " · Travel date <strong>" + escapeHtml(formatTravelDate(state.travelDate)) + "</strong>";
   }
 
   // Step 2
@@ -382,16 +436,29 @@ function render() {
   // Step 3
   els.matchesEmpty.classList.toggle("hidden", !!ready);
   els.matchesGrid.classList.toggle("hidden", !ready);
+  els.matchFilters.classList.toggle("hidden", !ready);
+  els.matchFilters.querySelectorAll(".filter-pill").forEach((btn) => {
+    const on = btn.dataset.filter === state.matchFilter;
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-pressed", String(on));
+  });
   els.disclaimerGateWarn.classList.toggle("hidden", !ready || state.disclaimer);
 
   if (!ready) {
     els.matchesHeading.textContent = "Travelers Near Your Gate";
+    els.matchesSub.textContent = "Top 3 travelers matched by gate, layover window, and shared interests.";
     els.matchesGrid.innerHTML = "";
     renderHellos();
     return;
   }
 
-  els.matchesHeading.textContent = "Travelers Near Your Gate at " + airport.code;
+  if (state.matchFilter === "upcoming") {
+    els.matchesHeading.textContent = "Travelers Planning a Layover at " + airport.code;
+  } else if (state.matchFilter === "all") {
+    els.matchesHeading.textContent = "Travelers at " + airport.code + " — Live & Upcoming";
+  } else {
+    els.matchesHeading.textContent = "Travelers Near Your Gate at " + airport.code;
+  }
   const matches = getCombinedMatches(airport);
   els.matchesGrid.innerHTML = "";
 
@@ -407,7 +474,7 @@ function render() {
       '<div class="match-head">' +
         '<div class="avatar" aria-hidden="true">' + initials(m.name) + "</div>" +
         "<div>" +
-          '<div class="match-name">' + escapeHtml(m.name) + (m.live ? '<span class="live-badge">Live Traveler</span>' : "") + "</div>" +
+          '<div class="match-name">' + escapeHtml(m.name) + statusBadge(m) + "</div>" +
           '<div class="match-role">' + escapeHtml(m.role) + (m.org ? " · " + escapeHtml(m.org) : "") + "</div>" +
         "</div>" +
         '<span class="match-score">' + m.score + "% match</span>" +
@@ -415,7 +482,9 @@ function render() {
       '<div class="match-meta">' +
         "<span>" + (m.displayGate ? "Gate <strong>" + escapeHtml(m.displayGate) + "</strong>" : "Gate not shared") +
           (m.flight ? " · " + escapeHtml(m.flight) : "") + (m.live ? "" : " · ~" + m.walk + " min walk") + "</span>" +
-        "<span><strong>" + m.overlap + " min</strong> layover overlap" + (m.live ? " · Signed in with email" : " · " + escapeHtml(m.verified) + " verified") + "</span>" +
+        "<span>" + (m.live && m.mode === "upcoming"
+          ? "Planning to be at <strong>" + escapeHtml(airport.code) + "</strong> on <strong>" + escapeHtml(formatTravelDate(m.travelDate)) + "</strong>"
+          : "<strong>" + m.overlap + " min</strong> layover overlap") + (m.live ? " · Signed in with email" : " · " + escapeHtml(m.verified) + " verified") + "</span>" +
       "</div>" +
       '<div class="match-tags">' + tags + "</div>" +
       '<div class="match-actions">' +
@@ -457,6 +526,40 @@ function render() {
 
   renderHellos();
   scheduleMatchesLoad(airport.code);
+  updateMatchesSub(airport);
+}
+
+function statusBadge(m) {
+  if (!m.live) return "";
+  if (m.mode === "upcoming") {
+    return '<span class="upcoming-badge">Upcoming · ' + escapeHtml(formatTravelDate(m.travelDate) || "Soon") + "</span>";
+  }
+  return '<span class="live-badge">Live Now</span>';
+}
+
+function updateMatchesSub(airport) {
+  const list = state.liveByAirport[airport.code] || [];
+  const liveN = list.filter((t) => t.mode !== "upcoming").length;
+  const dateLabel = formatTravelDate(state.travelDate);
+  if (state.matchFilter === "upcoming") {
+    const sameN = list.filter((t) => t.mode === "upcoming" && t.travel_date === state.travelDate).length;
+    const otherN = list.filter((t) => t.mode === "upcoming" && t.travel_date !== state.travelDate).length;
+    if (sameN > 0) {
+      els.matchesSub.textContent = sameN + (sameN === 1 ? " traveler is" : " travelers are") + " planning to be at " + airport.code + " on " + dateLabel +
+        (otherN ? ", plus " + otherN + " on other upcoming dates." : ". Say hello ahead of time.");
+    } else if (otherN > 0) {
+      els.matchesSub.textContent = "No travelers yet for " + dateLabel + " at " + airport.code + ". Here are " + otherN + " planning other upcoming dates, plus example profiles.";
+    } else {
+      els.matchesSub.textContent = "Be the first to plan ahead at " + airport.code + " for " + dateLabel + ". Example profiles are shown below.";
+    }
+  } else if (state.matchFilter === "all") {
+    const upN = list.filter((t) => t.mode === "upcoming").length;
+    els.matchesSub.textContent = liveN + " live now and " + upN + " upcoming at " + airport.code + ".";
+  } else if (liveN > 0) {
+    els.matchesSub.textContent = liveN + (liveN === 1 ? " live traveler is" : " live travelers are") + " at " + airport.code + " right now, matched with you by shared interests.";
+  } else {
+    els.matchesSub.textContent = "Top 3 travelers matched by gate, layover window, and shared interests.";
+  }
 }
 
 els.airportInput.addEventListener("input", (e) => { state.airportQuery = e.target.value; render(); });
@@ -508,21 +611,38 @@ function renderAccount(airport) {
   els.emailSigninBtn.disabled = state.signingIn;
   els.emailSigninBtn.textContent = state.signingIn ? "Signing in…" : "Sign in with Email";
 
-  els.goLiveBtn.disabled = !airport;
-  els.goLiveBtn.textContent = airport ? "Save & Go Live at " + airport.code : "Save & Go Live";
-  const live = state.liveLayover;
+  const upcomingMode = state.mode === "upcoming";
+  els.goLiveBtn.disabled = !airport || (upcomingMode && !state.travelDate);
+  if (upcomingMode) {
+    els.goLiveBtn.textContent = airport ? "Schedule Layover at " + airport.code : "Schedule Layover";
+  } else {
+    els.goLiveBtn.textContent = airport ? "Save & Go Live at " + airport.code : "Save & Go Live";
+  }
+  const mine = state.myLayovers || [];
+  const live = mine.find((l) => l.mode !== "upcoming") || null;
+  const planned = mine.filter((l) => l.mode === "upcoming");
+  els.goLiveStatus.classList.remove("live", "scheduled");
   if (!signedIn) {
-    els.goLiveStatus.textContent = "Sign in with email above to appear live to travelers at your airport.";
-    els.goLiveStatus.classList.remove("live");
+    els.goLiveStatus.textContent = upcomingMode
+      ? "Sign in with email above to schedule your upcoming layover and connect ahead of time."
+      : "Sign in with email above to appear live to travelers at your airport.";
+  } else if (upcomingMode) {
+    const same = airport && planned.find((l) => l.airport_code === airport.code && l.travel_date === state.travelDate);
+    if (same) {
+      els.goLiveStatus.textContent = "🗓 Scheduled at " + same.airport_code + " on " + formatTravelDate(same.travel_date) + (same.gate ? " · Gate " + same.gate : "");
+      els.goLiveStatus.classList.add("scheduled");
+    } else if (planned.length) {
+      els.goLiveStatus.textContent = "Your upcoming layovers: " + planned.map((l) => l.airport_code + " · " + formatTravelDate(l.travel_date)).join(", ") + ".";
+    } else {
+      els.goLiveStatus.textContent = airport ? "Tap to let travelers planning " + airport.code + " on " + formatTravelDate(state.travelDate) + " see you." : "Choose your airport in Step 1 first.";
+    }
   } else if (live && airport && live.airport_code === airport.code) {
     els.goLiveStatus.textContent = "● You're live at " + live.airport_code + (live.gate ? " · Gate " + live.gate : "");
     els.goLiveStatus.classList.add("live");
   } else if (live) {
     els.goLiveStatus.textContent = "You're currently live at " + live.airport_code + ". Save to update your airport.";
-    els.goLiveStatus.classList.remove("live");
   } else {
     els.goLiveStatus.textContent = airport ? "Tap to let travelers at " + airport.code + " see you." : "Choose your airport in Step 1 first.";
-    els.goLiveStatus.classList.remove("live");
   }
 }
 
@@ -532,8 +652,11 @@ function liveToMatch(t, idx) {
   const windowMins = state.window === "short" ? 50 : state.window === "long" ? 120 : 80;
   const score = Math.min(98, 70 + shared.length * 9);
   const first = (t.name || "there").split(" ")[0];
+  const mode = t.mode === "upcoming" ? "upcoming" : "live";
   return {
     id: "live-" + t.id,
+    mode,
+    travelDate: t.travel_date || "",
     userId: t.id,
     live: true,
     name: t.name || "Traveler",
@@ -555,7 +678,19 @@ function liveToMatch(t, idx) {
 }
 
 function getCombinedMatches(airport) {
-  const live = (state.liveByAirport[airport.code] || []).slice(0, 3).map(liveToMatch);
+  let real = (state.liveByAirport[airport.code] || []).slice();
+  if (state.matchFilter === "live") {
+    real = real.filter((t) => t.mode !== "upcoming");
+  } else if (state.matchFilter === "upcoming") {
+    real = real.filter((t) => t.mode === "upcoming");
+    // Travelers on the selected date first, then other upcoming dates.
+    real.sort((a, b) => {
+      const sa = a.travel_date === state.travelDate ? 0 : 1;
+      const sb = b.travel_date === state.travelDate ? 0 : 1;
+      return sa - sb || String(a.travel_date).localeCompare(String(b.travel_date));
+    });
+  }
+  const live = real.slice(0, 3).map(liveToMatch);
   if (live.length >= 3) return live;
   const samples = getRankedMatches(airport)
     .concat(TRAVELERS.map((t) => ({ ...t, shared: [], displayGate: nearbyGate(state.gate, t.gateOffset), flight: t.flight, walk: 4, overlap: 60, score: 60 })))
@@ -568,25 +703,27 @@ function getCombinedMatches(airport) {
 
 let matchesTimer = null;
 let matchesLoadedFor = {};
+function matchesKey(code) {
+  return code + "|" + (state.travelDate || "");
+}
+
 function scheduleMatchesLoad(code) {
-  if (matchesLoadedFor[code] && Date.now() - matchesLoadedFor[code] < 30000) return;
+  const key = matchesKey(code);
+  if (matchesLoadedFor[key] && Date.now() - matchesLoadedFor[key] < 30000) return;
   clearTimeout(matchesTimer);
   matchesTimer = setTimeout(() => loadMatches(code), 350);
 }
 
 async function loadMatches(code) {
-  matchesLoadedFor[code] = Date.now();
+  matchesLoadedFor[matchesKey(code)] = Date.now();
   try {
-    const data = await api("/api/matches?airport=" + encodeURIComponent(code));
+    let q = "/api/matches?airport=" + encodeURIComponent(code) + "&mode=all";
+    if (state.travelDate) q += "&travel_date=" + encodeURIComponent(state.travelDate);
+    const data = await api(q);
     state.liveByAirport[code] = data.travelers || [];
     state.liveTotal[code] = data.live_total || 0;
     const airport = resolveAirport(state.airportQuery);
-    if (airport && airport.code === code) {
-      const n = state.liveByAirport[code].length;
-      render();
-      if (n > 0) els.matchesSub.textContent = n + (n === 1 ? " live traveler is" : " live travelers are") + " at " + code + " right now, matched with you by shared interests.";
-      else els.matchesSub.textContent = "Top 3 travelers matched by gate, layover window, and shared interests.";
-    }
+    if (airport && airport.code === code) render();
   } catch {
     // Keep the sample travelers if the live list can't be reached.
   }
@@ -615,8 +752,11 @@ async function signInWithEmail() {
     state.token = data.token;
     state.user = data.user;
     state.liveLayover = data.layover || null;
+    state.myLayovers = data.layovers || (data.layover ? [data.layover] : []);
     try { localStorage.setItem(TOKEN_KEY, data.token); } catch {}
-    setSigninStatus("You're signed in. Tap Save & Go Live to appear to travelers at your airport.", false);
+    setSigninStatus(state.mode === "upcoming"
+      ? "You're signed in. Tap Schedule Layover to connect ahead of time with travelers on your travel date."
+      : "You're signed in. Tap Save & Go Live to appear to travelers at your airport.", false);
     matchesLoadedFor = {};
     await refreshMe();
   } catch (e) {
@@ -632,6 +772,7 @@ async function signOut() {
   state.token = null;
   state.user = null;
   state.liveLayover = null;
+  state.myLayovers = [];
   state.hellos = { sent: [], received: [] };
   try { localStorage.removeItem(TOKEN_KEY); } catch {}
   els.emailInput.value = "";
@@ -646,6 +787,7 @@ async function refreshMe() {
     const data = await api("/api/me");
     state.user = data.user;
     state.liveLayover = data.layover || null;
+    state.myLayovers = data.layovers || (data.layover ? [data.layover] : []);
     state.hellos = data.hellos || { sent: [], received: [] };
     if (state.user) {
       if (!state.name && state.user.name) { state.name = state.user.name; els.nameInput.value = state.user.name; }
@@ -667,7 +809,7 @@ async function goLive() {
   const airport = resolveAirport(state.airportQuery);
   if (!airport || airport.pending) return;
   if (!state.user) {
-    setSigninStatus("Please sign in with your email first to go live.", true);
+    setSigninStatus(state.mode === "upcoming" ? "Please sign in with your email first to schedule your layover." : "Please sign in with your email first to go live.", true);
     els.emailInput.focus();
     els.emailInput.scrollIntoView({ behavior: "smooth", block: "center" });
     return;
@@ -692,6 +834,12 @@ async function goLive() {
       }
       if (d.user) state.user = d.user;
     });
+    const upcomingMode = state.mode === "upcoming";
+    if (upcomingMode && !state.travelDate) {
+      els.goLiveStatus.textContent = "Please choose your travel date in Step 1.";
+      render();
+      return;
+    }
     const data = await api("/api/layovers", {
       method: "POST",
       body: JSON.stringify({
@@ -699,9 +847,13 @@ async function goLive() {
         flight_number: state.flight.trim() || undefined,
         gate: state.gate.trim() || undefined,
         window_type: state.window,
+        mode: upcomingMode ? "upcoming" : "live",
+        travel_date: upcomingMode ? state.travelDate : undefined,
       }),
     });
     state.liveLayover = data.layover;
+    state.myLayovers = data.layovers || (data.layover ? [data.layover] : []);
+    state.matchFilter = upcomingMode ? "upcoming" : "live";
     matchesLoadedFor = {};
     await loadMatches(airport.code);
   } catch (e) {
@@ -765,8 +917,12 @@ els.goLiveBtn.addEventListener("click", goLive);
 let layoverUpdateTimer = null;
 function scheduleLayoverUpdate() {
   const airport = resolveAirport(state.airportQuery);
-  if (!state.user || !state.liveLayover || !airport || airport.pending) return;
-  if (state.liveLayover.airport_code !== airport.code) return;
+  if (!state.user || !airport || airport.pending) return;
+  const upcomingMode = state.mode === "upcoming";
+  const current = (state.myLayovers || []).find((l) => upcomingMode
+    ? l.mode === "upcoming" && l.airport_code === airport.code && l.travel_date === state.travelDate
+    : l.mode !== "upcoming" && l.airport_code === airport.code);
+  if (!current) return;
   clearTimeout(layoverUpdateTimer);
   layoverUpdateTimer = setTimeout(async () => {
     try {
@@ -777,9 +933,12 @@ function scheduleLayoverUpdate() {
           flight_number: state.flight.trim() || undefined,
           gate: state.gate.trim() || undefined,
           window_type: state.window,
+          mode: state.mode === "upcoming" ? "upcoming" : "live",
+          travel_date: state.mode === "upcoming" ? state.travelDate : undefined,
         }),
       });
       state.liveLayover = data.layover;
+      state.myLayovers = data.layovers || state.myLayovers;
       render();
     } catch {}
   }, 1200);
@@ -787,6 +946,25 @@ function scheduleLayoverUpdate() {
 els.flightInput.addEventListener("change", scheduleLayoverUpdate);
 els.gateInput.addEventListener("change", scheduleLayoverUpdate);
 els.windowSelect.addEventListener("change", scheduleLayoverUpdate);
+
+els.modeLiveBtn.addEventListener("click", () => setMode("live"));
+els.modeUpcomingBtn.addEventListener("click", () => setMode("upcoming"));
+els.travelDateInput.addEventListener("change", (e) => {
+  const today = addDaysLocal(0);
+  let v = e.target.value;
+  if (!v || v < today) v = addDaysLocal(1);
+  if (v > addDaysLocal(180)) v = addDaysLocal(180);
+  state.travelDate = v;
+  els.travelDateInput.value = v;
+  matchesLoadedFor = {};
+  render();
+});
+els.matchFilters.addEventListener("click", (e) => {
+  const btn = e.target.closest(".filter-pill");
+  if (!btn) return;
+  state.matchFilter = btn.dataset.filter;
+  render();
+});
 
 try { state.token = localStorage.getItem(TOKEN_KEY); } catch {}
 if (state.token) refreshMe();
