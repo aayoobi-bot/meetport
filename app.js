@@ -1,180 +1,296 @@
-const GLOBAL_HUBS = [
-  { code: "IAD", city: "Washington, DC", name: "Washington Dulles International", region: "North America", defaultGate: "B42", spot: "Concourse B Coffee Bar near Gate B45" },
-  { code: "LHR", city: "London", name: "London Heathrow", region: "Europe", defaultGate: "T5-A18", spot: "Terminal 5 Central Espresso Bar near Gate A16" },
-  { code: "IST", city: "Istanbul", name: "Istanbul Airport", region: "Europe / Asia", defaultGate: "B12", spot: "Concourse B Central Coffee Kiosk near Gate B10" },
-  { code: "DXB", city: "Dubai", name: "Dubai International", region: "Middle East", defaultGate: "C22", spot: "Terminal 3 Concourse C Coffee Lounge near Gate C20" },
-  { code: "SIN", city: "Singapore", name: "Singapore Changi", region: "Asia-Pacific", defaultGate: "T3-B6", spot: "Terminal 3 Transit Coffee Bar near Gate B4" },
-  { code: "HND", city: "Tokyo", name: "Tokyo Haneda", region: "Asia-Pacific", defaultGate: "112", spot: "Terminal 3 Airside Roastery near Gate 110" },
-  { code: "FRA", city: "Frankfurt", name: "Frankfurt Airport", region: "Europe", defaultGate: "Z54", spot: "Pier Z Airside Bakery & Espresso near Gate Z52" },
-  { code: "JFK", city: "New York", name: "John F. Kennedy International", region: "North America", defaultGate: "T4-B28", spot: "Terminal 4 Retail Hall Coffee Bar near Gate B26" },
-  { code: "TAS", city: "Tashkent", name: "Tashkent International", region: "Central Asia", defaultGate: "G4", spot: "International Departures Airside Cafe near Gate 4" },
+// Meetport — global airport layover networking (early preview)
+
+const AIRPORTS = [
+  { code: "IAD", city: "Washington, D.C.", name: "Washington Dulles International" },
+  { code: "JFK", city: "New York", name: "John F. Kennedy International" },
+  { code: "EWR", city: "Newark", name: "Newark Liberty International" },
+  { code: "LAX", city: "Los Angeles", name: "Los Angeles International" },
+  { code: "ORD", city: "Chicago", name: "Chicago O'Hare International" },
+  { code: "ATL", city: "Atlanta", name: "Hartsfield-Jackson Atlanta International" },
+  { code: "SFO", city: "San Francisco", name: "San Francisco International" },
+  { code: "MIA", city: "Miami", name: "Miami International" },
+  { code: "YYZ", city: "Toronto", name: "Toronto Pearson International" },
+  { code: "MEX", city: "Mexico City", name: "Mexico City International" },
+  { code: "GRU", city: "São Paulo", name: "São Paulo/Guarulhos International" },
+  { code: "BOG", city: "Bogotá", name: "El Dorado International" },
+  { code: "LHR", city: "London", name: "London Heathrow" },
+  { code: "CDG", city: "Paris", name: "Paris Charles de Gaulle" },
+  { code: "FRA", city: "Frankfurt", name: "Frankfurt Airport" },
+  { code: "MUC", city: "Munich", name: "Munich Airport" },
+  { code: "AMS", city: "Amsterdam", name: "Amsterdam Airport Schiphol" },
+  { code: "MAD", city: "Madrid", name: "Adolfo Suárez Madrid-Barajas" },
+  { code: "BCN", city: "Barcelona", name: "Josep Tarradellas Barcelona-El Prat" },
+  { code: "FCO", city: "Rome", name: "Rome Fiumicino" },
+  { code: "ZRH", city: "Zurich", name: "Zurich Airport" },
+  { code: "VIE", city: "Vienna", name: "Vienna International" },
+  { code: "CPH", city: "Copenhagen", name: "Copenhagen Airport" },
+  { code: "ARN", city: "Stockholm", name: "Stockholm Arlanda" },
+  { code: "IST", city: "Istanbul", name: "Istanbul Airport" },
+  { code: "DXB", city: "Dubai", name: "Dubai International" },
+  { code: "DOH", city: "Doha", name: "Hamad International" },
+  { code: "AUH", city: "Abu Dhabi", name: "Zayed International" },
+  { code: "CAI", city: "Cairo", name: "Cairo International" },
+  { code: "JNB", city: "Johannesburg", name: "O. R. Tambo International" },
+  { code: "NBO", city: "Nairobi", name: "Jomo Kenyatta International" },
+  { code: "ADD", city: "Addis Ababa", name: "Addis Ababa Bole International" },
+  { code: "LOS", city: "Lagos", name: "Murtala Muhammed International" },
+  { code: "DEL", city: "Delhi", name: "Indira Gandhi International" },
+  { code: "BOM", city: "Mumbai", name: "Chhatrapati Shivaji Maharaj International" },
+  { code: "BKK", city: "Bangkok", name: "Suvarnabhumi Airport" },
+  { code: "KUL", city: "Kuala Lumpur", name: "Kuala Lumpur International" },
+  { code: "SIN", city: "Singapore", name: "Singapore Changi" },
+  { code: "HKG", city: "Hong Kong", name: "Hong Kong International" },
+  { code: "ICN", city: "Seoul", name: "Incheon International" },
+  { code: "HND", city: "Tokyo", name: "Tokyo Haneda" },
+  { code: "NRT", city: "Tokyo", name: "Narita International" },
+  { code: "TAS", city: "Tashkent", name: "Tashkent International" },
+  { code: "ALA", city: "Almaty", name: "Almaty International" },
+  { code: "SYD", city: "Sydney", name: "Sydney Kingsford Smith" },
+  { code: "MEL", city: "Melbourne", name: "Melbourne Airport" },
+  { code: "AKL", city: "Auckland", name: "Auckland Airport" },
 ];
+
+const QUICK_HUBS = ["IST", "LHR", "DXB", "JFK", "IAD", "SIN", "HND", "TAS", "CDG"];
 
 const ALL_INTERESTS = [
-  "Global Health",
-  "Policy & Diplomacy",
-  "Climate & Water",
-  "Venture & Investing",
-  "AI & Tech",
-  "Entrepreneurship",
+  "Startups & Tech",
+  "Investing & Finance",
+  "Healthcare",
+  "Energy & Climate",
+  "Design & Media",
+  "Consulting & Strategy",
+  "Travel & Aviation",
+  "Global Affairs",
 ];
 
+// Example traveler profiles shown during the early preview.
 const TRAVELERS = [
   {
-    id: "t1", name: "Nadia Al-Mansoor", role: "Director of Partnerships", org: "MedBridge International",
-    hub: "IAD", flight: "UA 918", gate: "B44", overlap: "85 min overlap · 2 gates away",
-    interests: ["Global Health", "Policy & Diplomacy", "Entrepreneurship"], linkedin: true, phone: true,
+    id: "t1", name: "Sarah Chen", role: "Product Lead", org: "Northwind Software", gateOffset: 2, flight: "UA 857",
+    interests: ["Startups & Tech", "Design & Media"], verified: "LinkedIn + Phone",
     icebreakers: [
-      "Saw you are also heading through Concourse B — curious how your NGO partnerships are evolving this year.",
-      "Have 25 minutes before boarding near B44; want to grab a quick espresso and compare notes on global health logistics?",
+      "Looks like we're both waiting near the same gate — up for a quick coffee to swap notes on building products?",
+      "I have about 30 minutes before boarding. Would love to hear what you're working on over an espresso.",
     ],
   },
   {
-    id: "t2", name: "Henrik Lindholm", role: "Principal", org: "Nordic Impact Ventures",
-    hub: "IAD", flight: "LH 419", gate: "B38", overlap: "70 min overlap · 4 min walk",
-    interests: ["Venture & Investing", "Climate & Water", "AI & Tech"], linkedin: true, phone: false,
+    id: "t2", name: "David Morales", role: "Investment Associate", org: "Harbor Point Capital", gateOffset: -3, flight: "AA 104",
+    interests: ["Investing & Finance", "Consulting & Strategy"], verified: "LinkedIn + Phone",
     icebreakers: [
-      "Waiting on LH 419 at B38 — would love a 15-minute coffee to trade views on water-tech and emerging market funds.",
-      "Looks like we share an interest in impact investing and climate. Up for a quick chat near the B45 coffee bar?",
+      "Saw we share an interest in investing — fancy a 20-minute coffee before our flights?",
+      "Long layover on my end. Happy to trade market views over a quick coffee near the gate.",
     ],
   },
   {
-    id: "t3", name: "Priya Deshmukh", role: "VP of Product", org: "Helios Health AI",
-    hub: "IAD", flight: "BA 216", gate: "B46", overlap: "90 min overlap · 2 gates away",
-    interests: ["AI & Tech", "Global Health", "Entrepreneurship"], linkedin: true, phone: true,
+    id: "t3", name: "Claire Laurent", role: "Strategy Consultant", org: "Beacon Advisory", gateOffset: 1, flight: "AF 023",
+    interests: ["Consulting & Strategy", "Global Affairs"], verified: "LinkedIn",
     icebreakers: [
-      "Two gates over at B46 — always happy to meet another builder working near global health and AI.",
-      "Got a 2-hour layover here. Want to swap stories over a quick tea before boarding?",
+      "Fellow consultant passing through? I'd enjoy a short chat about strategy work over coffee.",
+      "Two gates away and some time to spare — up for a quick conversation before boarding?",
     ],
   },
   {
-    id: "t4", name: "Kerem Yilmaz", role: "Regional Infrastructure Lead", org: "Eurasia Water Forum",
-    hub: "IST", flight: "TK 8", gate: "B14", overlap: "95 min overlap · 2 gates away",
-    interests: ["Climate & Water", "Policy & Diplomacy", "Global Health"], linkedin: true, phone: true,
+    id: "t4", name: "Kenji Sato", role: "Aviation Operations Manager", org: "Pacific Air Services", gateOffset: 4, flight: "NH 110",
+    interests: ["Travel & Aviation", "Startups & Tech"], verified: "LinkedIn + Phone",
     icebreakers: [
-      "Connecting through IST Concourse B — noticed our shared focus on transboundary water and policy. Quick Turkish coffee?",
-      "Two gates away before TK 8 boards. Would enjoy a 20-minute chat on regional infrastructure.",
+      "Always curious how other frequent flyers handle connections — quick coffee near the gate?",
+      "I work in aviation operations and love hearing travelers' airport hacks. 15 minutes for a coffee?",
     ],
   },
   {
-    id: "t5", name: "Claire Beaumont", role: "Managing Partner", org: "Meridian Growth Capital",
-    hub: "LHR", flight: "BA 107", gate: "T5-A16", overlap: "75 min overlap · 2 gates away",
-    interests: ["Venture & Investing", "Entrepreneurship", "AI & Tech"], linkedin: true, phone: true,
+    id: "t5", name: "Emily Brooks", role: "Healthcare Program Manager", org: "Lakeside Health Network", gateOffset: -1, flight: "DL 402",
+    interests: ["Healthcare", "Consulting & Strategy"], verified: "LinkedIn + Phone",
     icebreakers: [
-      "Grabbing a flat white near T5 A16 before BA 107 — happy to compare notes on cross-border startups.",
-      "Same layover window in Terminal 5. Up for a quick 15-minute intro before boarding?",
+      "Noticed we share an interest in healthcare — would you be up for a quick coffee before boarding?",
+      "I have a bit of time before my flight. Happy to compare notes on healthcare programs over tea.",
     ],
   },
   {
-    id: "t6", name: "Tariq Al-Hashimi", role: "Head of Strategic Alliances", org: "Gulf Relief Logistics",
-    hub: "DXB", flight: "EK 232", gate: "C20", overlap: "110 min overlap · 2 gates away",
-    interests: ["Global Health", "Policy & Diplomacy", "Climate & Water"], linkedin: true, phone: true,
+    id: "t6", name: "Lucas Silva", role: "Energy Analyst", org: "Verde Power", gateOffset: 3, flight: "LA 8084",
+    interests: ["Energy & Climate", "Investing & Finance"], verified: "LinkedIn",
     icebreakers: [
-      "Two gates over at C20 — would love to hear how your team handles humanitarian supply chains.",
-      "Long connection in Terminal 3. Fancy a 20-minute coffee near the C20 lounge area?",
+      "Fellow energy and climate enthusiast? Let's grab a coffee and swap ideas before our flights.",
+      "Short layover, good conversation — up for 20 minutes near the gate?",
     ],
   },
   {
-    id: "t7", name: "Mei-Ling Tan", role: "Founder", org: "Aether BioSystems",
-    hub: "SIN", flight: "SQ 24", gate: "T3-B4", overlap: "80 min overlap · 3 min walk",
-    interests: ["Global Health", "AI & Tech", "Entrepreneurship"], linkedin: true, phone: true,
+    id: "t7", name: "Amara Okafor", role: "Founder", org: "Brightpath Logistics", gateOffset: -2, flight: "KQ 101",
+    interests: ["Startups & Tech", "Global Affairs"], verified: "LinkedIn + Phone",
     icebreakers: [
-      "Near Gate B4 in Changi T3 — noticed we both care about global health and new tech. Quick kopi before SQ 24?",
-      "Have about an hour before boarding. Would love to trade founder notes over a quick coffee.",
+      "Founder to founder — I'd love to hear your story over a quick coffee before boarding.",
+      "Connecting through here with an hour to spare. Up for a short chat about startups?",
     ],
   },
   {
-    id: "t8", name: "Dilshod Karimov", role: "Investment Director", org: "Silk Road Ventures",
-    hub: "TAS", flight: "HY 271", gate: "G3", overlap: "70 min overlap · 1 gate away",
-    interests: ["Venture & Investing", "Climate & Water", "Entrepreneurship"], linkedin: true, phone: true,
+    id: "t8", name: "Henrik Lindholm", role: "Principal", org: "Nordic Growth Partners", gateOffset: 5, flight: "SK 903",
+    interests: ["Investing & Finance", "Energy & Climate"], verified: "LinkedIn + Phone",
     icebreakers: [
-      "Right next door at Gate 3 in Tashkent — would love a quick tea to compare notes on regional investing and water projects.",
-      "Saw our shared interest in entrepreneurship and Central Asia. Free for a 15-minute chat before HY 271?",
+      "Waiting on my connection — would love a 15-minute coffee to trade views on growth investing.",
+      "Looks like we share an interest in investing. Up for a quick chat near the gate?",
+    ],
+  },
+  {
+    id: "t9", name: "Priya Nair", role: "Design Director", org: "Studio Meridian", gateOffset: -4, flight: "AI 101",
+    interests: ["Design & Media", "Startups & Tech"], verified: "LinkedIn + Phone",
+    icebreakers: [
+      "Always happy to meet another design-minded traveler — quick coffee before boarding?",
+      "A couple of gates over with time to spare. Want to swap creative notes over tea?",
+    ],
+  },
+  {
+    id: "t10", name: "Matteo Rossi", role: "Media Producer", org: "Lumen Studios", gateOffset: 2, flight: "AZ 610",
+    interests: ["Design & Media", "Travel & Aviation"], verified: "LinkedIn",
+    icebreakers: [
+      "I'm working on a travel documentary and love meeting fellow travelers — coffee before boarding?",
+      "Have some time before my flight. Up for a quick chat about media and travel?",
+    ],
+  },
+  {
+    id: "t11", name: "Daniel Kim", role: "Engineering Manager", org: "Orbit Cloud", gateOffset: -1, flight: "KE 082",
+    interests: ["Startups & Tech", "Investing & Finance"], verified: "LinkedIn + Phone",
+    icebreakers: [
+      "Fellow tech traveler? I'd enjoy a quick coffee to talk about what you're building.",
+      "Near your gate with 30 minutes to spare — up for a short conversation?",
+    ],
+  },
+  {
+    id: "t12", name: "Rachel Bennett", role: "Policy Advisor", org: "Civic Futures Institute", gateOffset: 3, flight: "BA 178",
+    interests: ["Global Affairs", "Healthcare"], verified: "LinkedIn + Phone",
+    icebreakers: [
+      "Saw we share an interest in global affairs — fancy a 20-minute coffee before our flights?",
+      "Long connection ahead. Happy to chat about policy and international work over coffee.",
     ],
   },
 ];
 
 const state = {
-  mode: "preset",
-  hubCode: "IAD",
-  customCode: "CDG",
-  flight: "TK 8",
-  gate: "B42",
+  airportQuery: "",
+  flight: "",
+  gate: "",
   window: "medium",
-  name: "Ayoob",
-  headline: "Global Health Executive & Investor",
-  linkedin: true,
-  phone: true,
-  interests: ["Global Health", "Policy & Diplomacy", "Venture & Investing"],
-  disclaimer: true,
-  activeMatchId: null,
-  icebreakerIdx: 0,
+  name: "",
+  headline: "",
+  linkedin: false,
+  phone: false,
+  interests: [],
+  disclaimer: false,
+  openIcebreakers: new Set(),
+  icebreakerIdx: {},
   sentIds: new Set(),
 };
 
+const $ = (id) => document.getElementById(id);
 const els = {
-  modePreset: document.getElementById("modePreset"),
-  modeCustom: document.getElementById("modeCustom"),
-  presetWrap: document.getElementById("presetWrap"),
-  customWrap: document.getElementById("customWrap"),
-  hubSelect: document.getElementById("hubSelect"),
-  customAirport: document.getElementById("customAirport"),
-  flightInput: document.getElementById("flightInput"),
-  gateInput: document.getElementById("gateInput"),
-  windowSelect: document.getElementById("windowSelect"),
-  airportSummary: document.getElementById("airportSummary"),
-  nameInput: document.getElementById("nameInput"),
-  headlineInput: document.getElementById("headlineInput"),
-  linkedinToggle: document.getElementById("linkedinToggle"),
-  phoneToggle: document.getElementById("phoneToggle"),
-  trustBadge: document.getElementById("trustBadge"),
-  interestChips: document.getElementById("interestChips"),
-  matchesHeading: document.getElementById("matchesHeading"),
-  disclaimerGateWarn: document.getElementById("disclaimerGateWarn"),
-  matchesGrid: document.getElementById("matchesGrid"),
-  icebreakerSub: document.getElementById("icebreakerSub"),
-  inviteStatusBadge: document.getElementById("inviteStatusBadge"),
-  icebreakerMeta: document.getElementById("icebreakerMeta"),
-  icebreakerQuote: document.getElementById("icebreakerQuote"),
-  swapPromptBtn: document.getElementById("swapPromptBtn"),
-  sendInviteBtn: document.getElementById("sendInviteBtn"),
-  disclaimerToggle: document.getElementById("disclaimerToggle"),
+  airportInput: $("airportInput"),
+  airportList: $("airportList"),
+  hubPills: $("hubPills"),
+  flightInput: $("flightInput"),
+  gateInput: $("gateInput"),
+  windowSelect: $("windowSelect"),
+  airportSummary: $("airportSummary"),
+  nameInput: $("nameInput"),
+  headlineInput: $("headlineInput"),
+  linkedinBtn: $("linkedinBtn"),
+  linkedinBtnLabel: $("linkedinBtnLabel"),
+  phoneBtn: $("phoneBtn"),
+  phoneBtnLabel: $("phoneBtnLabel"),
+  trustBadge: $("trustBadge"),
+  interestChips: $("interestChips"),
+  matchesHeading: $("matchesHeading"),
+  matchesSub: $("matchesSub"),
+  matchesEmpty: $("matchesEmpty"),
+  disclaimerGateWarn: $("disclaimerGateWarn"),
+  matchesGrid: $("matchesGrid"),
+  disclaimerToggle: $("disclaimerToggle"),
 };
 
-GLOBAL_HUBS.forEach((hub) => {
+// Populate the worldwide airport list.
+AIRPORTS.forEach((a) => {
   const opt = document.createElement("option");
-  opt.value = hub.code;
-  opt.textContent = `${hub.code} — ${hub.city} (${hub.region})`;
-  els.hubSelect.appendChild(opt);
+  opt.value = a.code;
+  opt.label = a.city + " — " + a.name;
+  opt.textContent = a.city + " — " + a.name;
+  els.airportList.appendChild(opt);
 });
 
-function getActiveAirport() {
-  const code = state.mode === "custom"
-    ? (state.customCode.trim().toUpperCase().slice(0, 4) || "ANY")
-    : state.hubCode;
-  const found = GLOBAL_HUBS.find((h) => h.code === code);
-  if (found) return found;
-  return {
-    code,
-    city: "Worldwide Airport",
-    name: `${code} International Terminal`,
-    region: "Global Network",
-    defaultGate: state.gate || "B12",
-    spot: `${code} Post-Security Coffee Bar near Gate ${state.gate || "B12"}`,
+QUICK_HUBS.forEach((code) => {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "hub-pill";
+  btn.dataset.code = code;
+  btn.textContent = code;
+  btn.setAttribute("aria-label", "Select " + code);
+  btn.onclick = () => {
+    state.airportQuery = code;
+    els.airportInput.value = code;
+    render();
   };
+  els.hubPills.appendChild(btn);
+});
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[c]));
+}
+
+// Resolve whatever the traveler typed: a code, "CODE — City", a city, or any 3-letter code.
+function resolveAirport(raw) {
+  const text = (raw || "").trim();
+  if (!text) return null;
+  const upper = text.toUpperCase();
+
+  const exact = AIRPORTS.find((a) => a.code === upper);
+  if (exact) return exact;
+
+  const leading = upper.match(/^([A-Z]{3})\b/);
+  if (leading) {
+    const found = AIRPORTS.find((a) => a.code === leading[1]);
+    if (found) return found;
+    return { code: leading[1], city: "", name: leading[1] + " Airport", custom: true };
+  }
+
+  const lower = text.toLowerCase();
+  const byPlace = AIRPORTS.find((a) =>
+    a.city.toLowerCase() === lower ||
+    a.name.toLowerCase() === lower ||
+    (lower.length >= 3 && (a.city.toLowerCase().startsWith(lower) || a.name.toLowerCase().includes(lower)))
+  );
+  if (byPlace) return byPlace;
+
+  return { pending: true };
+}
+
+function hashCode(str) {
+  let h = 0;
+  for (let i = 0; i < str.length; i += 1) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+  return h;
+}
+
+function nearbyGate(userGate, offset) {
+  const gate = (userGate || "").trim().toUpperCase();
+  const m = gate.match(/^(.*?)(\d+)(\D*)$/);
+  if (!m) {
+    const letters = "ABCDEFGH";
+    return letters[(Math.abs(offset) + 1) % letters.length] + (10 + Math.abs(offset) * 3);
+  }
+  const num = Math.max(1, parseInt(m[2], 10) + offset);
+  return m[1] + num + m[3];
 }
 
 function getRankedMatches(airport) {
-  return TRAVELERS.map((t) => {
+  const shift = hashCode(airport.code) % TRAVELERS.length;
+  const rotated = TRAVELERS.map((_, i) => TRAVELERS[(i + shift) % TRAVELERS.length]);
+  const windowMins = state.window === "short" ? 50 : state.window === "long" ? 120 : 80;
+
+  return rotated.map((t, idx) => {
     const shared = t.interests.filter((i) => state.interests.includes(i));
-    const sameHub = t.hub === airport.code;
-    const score = Math.min(98, (sameHub ? 38 : 22) + shared.length * 19 + (t.linkedin ? 10 : 0) + (t.phone ? 6 : 0));
-    const gateNum = parseInt((state.gate || "14").replace(/\D/g, ""), 10) || 14;
-    const prefix = (state.gate || "B").slice(0, 1);
-    const displayGate = sameHub ? t.gate : `${prefix}${Math.max(1, gateNum + (t.id.charCodeAt(1) % 5) - 2)}`;
-    const mins = state.window === "short" ? "45" : state.window === "long" ? "110" : "75";
-    const displayOverlap = sameHub ? t.overlap : `${mins} min overlap · near Gate ${displayGate} (${airport.code})`;
-    return { ...t, score, shared, displayGate, displayOverlap };
+    const gate = nearbyGate(state.gate, t.gateOffset);
+    const walk = Math.max(1, Math.abs(t.gateOffset)) * 2;
+    const overlap = Math.max(30, windowMins - idx * 5);
+    const variety = hashCode(airport.code + t.id) % 9;
+    const score = Math.min(97, 58 + shared.length * 11 + (t.verified.includes("Phone") ? 3 : 0) + Math.max(0, 5 - Math.abs(t.gateOffset)) + variety);
+    return { ...t, shared, displayGate: gate, walk, overlap, score };
   }).sort((a, b) => b.score - a.score).slice(0, 3);
 }
 
@@ -183,14 +299,33 @@ function initials(name) {
 }
 
 function render() {
-  const airport = getActiveAirport();
+  const airport = resolveAirport(state.airportQuery);
+  const ready = airport && !airport.pending;
 
-  els.modePreset.classList.toggle("active", state.mode === "preset");
-  els.modeCustom.classList.toggle("active", state.mode === "custom");
-  els.presetWrap.classList.toggle("hidden", state.mode !== "preset");
-  els.customWrap.classList.toggle("hidden", state.mode !== "custom");
+  // Step 1
+  els.hubPills.querySelectorAll(".hub-pill").forEach((btn) => {
+    btn.classList.toggle("active", !!ready && btn.dataset.code === airport.code);
+  });
 
-  els.airportSummary.innerHTML = `<strong>${airport.code} · ${airport.name}</strong> — Flight ${state.flight || "TBD"}, Gate ${state.gate || "TBD"} · Nearest public spot: ${airport.spot}`;
+  if (!state.airportQuery.trim()) {
+    els.airportSummary.textContent = "Choose any airport worldwide to get started.";
+  } else if (!ready) {
+    els.airportSummary.textContent = "Keep typing — enter a 3-letter airport code or a city name.";
+  } else {
+    const place = airport.city ? airport.code + " · " + airport.name + ", " + airport.city : airport.code + " · " + airport.name;
+    const flight = state.flight.trim() ? " · Flight " + escapeHtml(state.flight.trim()) : "";
+    const gate = state.gate.trim() ? " · Gate " + escapeHtml(state.gate.trim()) : "";
+    els.airportSummary.innerHTML = "<strong>" + escapeHtml(place) + "</strong>" + flight + gate;
+  }
+
+  // Step 2
+  els.linkedinBtn.classList.toggle("verified", state.linkedin);
+  els.linkedinBtn.setAttribute("aria-pressed", String(state.linkedin));
+  els.linkedinBtnLabel.textContent = state.linkedin ? "✓ LinkedIn Verified" : "Continue with LinkedIn";
+
+  els.phoneBtn.classList.toggle("verified", state.phone);
+  els.phoneBtn.setAttribute("aria-pressed", String(state.phone));
+  els.phoneBtnLabel.textContent = state.phone ? "✓ Phone Verified" : "Verify Phone (Optional)";
 
   if (state.linkedin && state.phone) {
     els.trustBadge.className = "badge badge-success";
@@ -198,120 +333,110 @@ function render() {
   } else if (state.linkedin) {
     els.trustBadge.className = "badge badge-accent";
     els.trustBadge.textContent = "LinkedIn Verified";
+  } else if (state.phone) {
+    els.trustBadge.className = "badge badge-accent";
+    els.trustBadge.textContent = "Phone Verified";
   } else {
-    els.trustBadge.className = "badge badge-warn";
-    els.trustBadge.textContent = "Unverified Preview Profile";
+    els.trustBadge.className = "badge badge-neutral";
+    els.trustBadge.textContent = "Not verified";
   }
 
   els.interestChips.innerHTML = "";
   ALL_INTERESTS.forEach((interest) => {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = `chip ${state.interests.includes(interest) ? "active" : ""}`;
+    const active = state.interests.includes(interest);
+    btn.className = "chip" + (active ? " active" : "");
     btn.textContent = interest;
+    btn.setAttribute("aria-pressed", String(active));
     btn.onclick = () => {
-      if (state.interests.includes(interest)) {
-        if (state.interests.length > 1) state.interests = state.interests.filter((x) => x !== interest);
-      } else {
-        state.interests = [...state.interests, interest];
-      }
+      state.interests = active
+        ? state.interests.filter((x) => x !== interest)
+        : [...state.interests, interest];
       render();
     };
     els.interestChips.appendChild(btn);
   });
 
-  els.matchesHeading.textContent = `3. Compatible Travelers at ${airport.code}`;
-  els.disclaimerGateWarn.classList.toggle("hidden", state.disclaimer);
+  // Step 3
+  els.matchesEmpty.classList.toggle("hidden", !!ready);
+  els.matchesGrid.classList.toggle("hidden", !ready);
+  els.disclaimerGateWarn.classList.toggle("hidden", !ready || state.disclaimer);
 
+  if (!ready) {
+    els.matchesHeading.textContent = "Travelers Near Your Gate";
+    els.matchesGrid.innerHTML = "";
+    return;
+  }
+
+  els.matchesHeading.textContent = "Travelers Near Your Gate at " + airport.code;
   const matches = getRankedMatches(airport);
-  let active = matches.find((m) => m.id === state.activeMatchId) || matches[0];
-  state.activeMatchId = active.id;
-
   els.matchesGrid.innerHTML = "";
+
   matches.forEach((m) => {
     const sent = state.sentIds.has(m.id);
-    const card = document.createElement("div");
-    card.className = `match-card ${m.id === active.id ? "selected" : ""}`;
-    card.innerHTML = `
-      <div class="match-head">
-        <div class="avatar">${initials(m.name)}</div>
-        <div>
-          <div class="match-name">${m.name}</div>
-          <div class="match-role">${m.role} · ${m.org}</div>
-        </div>
-      </div>
-      <div class="kv-list">
-        <div class="kv-row"><span>Match Score</span><span>${m.score}% fit</span></div>
-        <div class="kv-row"><span>Gate &amp; Flight</span><span>Gate ${m.displayGate} · ${m.flight}</span></div>
-        <div class="kv-row"><span>Overlap</span><span>${m.displayOverlap}</span></div>
-        <div class="kv-row"><span>Verification</span><span>${m.phone ? "LinkedIn + Phone" : "LinkedIn Only"}</span></div>
-        <div class="kv-row"><span>Shared Topics</span><span>${(m.shared.length ? m.shared : m.interests.slice(0, 2)).join(", ")}</span></div>
-      </div>
-      <div class="actions-row">
-        <button type="button" class="btn ${sent ? "btn-secondary" : "btn-primary"} suggest-btn" ${state.disclaimer ? "" : "disabled"}>
-          ${sent ? "Coffee Suggested" : "Suggest 20-Min Coffee"}
-        </button>
-        <button type="button" class="btn btn-secondary preview-btn">
-          ${m.id === active.id ? "Viewing Icebreaker" : "Preview Icebreaker"}
-        </button>
-      </div>
-    `;
+    const open = state.openIcebreakers.has(m.id);
+    const idx = state.icebreakerIdx[m.id] || 0;
+    const tags = (m.shared.length ? m.shared : m.interests).map((t) => '<span class="tag">' + escapeHtml(t) + "</span>").join("");
+
+    const card = document.createElement("article");
+    card.className = "match-card";
+    card.innerHTML =
+      '<div class="match-head">' +
+        '<div class="avatar" aria-hidden="true">' + initials(m.name) + "</div>" +
+        "<div>" +
+          '<div class="match-name">' + escapeHtml(m.name) + "</div>" +
+          '<div class="match-role">' + escapeHtml(m.role) + " · " + escapeHtml(m.org) + "</div>" +
+        "</div>" +
+        '<span class="match-score">' + m.score + "% match</span>" +
+      "</div>" +
+      '<div class="match-meta">' +
+        "<span>Gate <strong>" + escapeHtml(m.displayGate) + "</strong> · " + escapeHtml(m.flight) + " · ~" + m.walk + " min walk</span>" +
+        "<span><strong>" + m.overlap + " min</strong> layover overlap · " + escapeHtml(m.verified) + " verified</span>" +
+      "</div>" +
+      '<div class="match-tags">' + tags + "</div>" +
+      '<div class="match-actions">' +
+        '<button type="button" class="btn ' + (sent ? "btn-done" : "btn-primary") + ' suggest-btn"' + (state.disclaimer ? "" : " disabled") + ">" +
+          (sent ? "✓ Coffee Suggested" : "Suggest 20-Min Coffee") +
+        "</button>" +
+        (sent ? '<div class="sent-note">Suggestion saved for ' + escapeHtml(m.name.split(" ")[0]) + " · public post-security area only</div>" : "") +
+        '<button type="button" class="link-btn ice-toggle" aria-expanded="' + open + '">' + (open ? "Hide Icebreaker" : "Show Icebreaker") + "</button>" +
+        (open
+          ? '<div class="icebreaker"><p>“' + escapeHtml(m.icebreakers[idx % m.icebreakers.length]) + "”</p>" +
+            '<button type="button" class="btn btn-secondary swap-btn">Swap Icebreaker</button></div>'
+          : "") +
+      "</div>";
+
     card.querySelector(".suggest-btn").onclick = () => {
       if (!state.disclaimer) return;
-      state.activeMatchId = m.id;
-      state.sentIds.add(m.id);
+      if (sent) state.sentIds.delete(m.id);
+      else state.sentIds.add(m.id);
       render();
     };
-    card.querySelector(".preview-btn").onclick = () => {
-      state.activeMatchId = m.id;
-      state.icebreakerIdx = 0;
+    card.querySelector(".ice-toggle").onclick = () => {
+      if (open) state.openIcebreakers.delete(m.id);
+      else state.openIcebreakers.add(m.id);
       render();
     };
+    const swap = card.querySelector(".swap-btn");
+    if (swap) {
+      swap.onclick = () => {
+        state.icebreakerIdx[m.id] = idx + 1;
+        render();
+      };
+    }
     els.matchesGrid.appendChild(card);
   });
-
-  const isActiveSent = state.sentIds.has(active.id);
-  els.icebreakerSub.textContent = `Prepared for ${state.name || "Traveler"} and ${active.name} at ${airport.code}.`;
-  els.inviteStatusBadge.className = `badge ${isActiveSent ? "badge-success" : "badge-neutral"}`;
-  els.inviteStatusBadge.textContent = isActiveSent ? "Suggestion queued (preview)" : "Ready to send";
-  els.icebreakerMeta.innerHTML = `
-    <div class="meta-item"><strong>Recipient</strong>${active.name} (${active.role}, ${active.org})</div>
-    <div class="meta-item"><strong>Suggested Public Spot</strong>${airport.spot}</div>
-    <div class="meta-item"><strong>Duration &amp; Area</strong>15–20 min · Post-security airside only</div>
-  `;
-  els.icebreakerQuote.textContent = `"${active.icebreakers[state.icebreakerIdx % active.icebreakers.length]}"`;
-  els.sendInviteBtn.textContent = isActiveSent ? "Withdraw Preview Suggestion" : "Send One-Tap Coffee Suggestion";
-  els.sendInviteBtn.className = `btn ${isActiveSent ? "btn-secondary" : "btn-primary"}`;
-  els.sendInviteBtn.disabled = !state.disclaimer && !isActiveSent;
 }
 
-els.modePreset.onclick = () => { state.mode = "preset"; render(); };
-els.modeCustom.onclick = () => { state.mode = "custom"; render(); };
-els.hubSelect.onchange = (e) => {
-  state.hubCode = e.target.value;
-  const hub = GLOBAL_HUBS.find((h) => h.code === state.hubCode);
-  if (hub) { state.gate = hub.defaultGate; els.gateInput.value = hub.defaultGate; }
-  state.activeMatchId = null;
-  render();
-};
-els.customAirport.oninput = (e) => { state.customCode = e.target.value.toUpperCase(); render(); };
-els.flightInput.oninput = (e) => { state.flight = e.target.value; render(); };
-els.gateInput.oninput = (e) => { state.gate = e.target.value; render(); };
-els.windowSelect.onchange = (e) => { state.window = e.target.value; render(); };
-els.nameInput.oninput = (e) => { state.name = e.target.value; render(); };
-els.headlineInput.oninput = (e) => { state.headline = e.target.value; render(); };
-els.linkedinToggle.onchange = (e) => { state.linkedin = e.target.checked; render(); };
-els.phoneToggle.onchange = (e) => { state.phone = e.target.checked; render(); };
-els.disclaimerToggle.onchange = (e) => { state.disclaimer = e.target.checked; render(); };
-els.swapPromptBtn.onclick = () => { state.icebreakerIdx += 1; render(); };
-els.sendInviteBtn.onclick = () => {
-  if (!state.activeMatchId) return;
-  if (state.sentIds.has(state.activeMatchId)) {
-    state.sentIds.delete(state.activeMatchId);
-  } else if (state.disclaimer) {
-    state.sentIds.add(state.activeMatchId);
-  }
-  render();
-};
+els.airportInput.addEventListener("input", (e) => { state.airportQuery = e.target.value; render(); });
+els.flightInput.addEventListener("input", (e) => { state.flight = e.target.value; render(); });
+els.gateInput.addEventListener("input", (e) => { state.gate = e.target.value; render(); });
+els.windowSelect.addEventListener("change", (e) => { state.window = e.target.value; render(); });
+els.nameInput.addEventListener("input", (e) => { state.name = e.target.value; });
+els.headlineInput.addEventListener("input", (e) => { state.headline = e.target.value; });
+els.linkedinBtn.addEventListener("click", () => { state.linkedin = !state.linkedin; render(); });
+els.phoneBtn.addEventListener("click", () => { state.phone = !state.phone; render(); });
+els.disclaimerToggle.addEventListener("change", (e) => { state.disclaimer = e.target.checked; render(); });
 
 render();
