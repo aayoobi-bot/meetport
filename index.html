@@ -54,7 +54,7 @@
   </script>
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=20261226n" />
+  <link rel="stylesheet" href="styles.css?v=20261226o" />
 </head>
 <body>
   <script>try{if(localStorage.getItem("meetport_session"))document.body.classList.add("signed-in","booting")}catch(e){}</script>
@@ -139,10 +139,6 @@
           <p class="fine-print" id="planStatus" role="status"></p>
         </form>
 
-        <label class="age-check" for="ageConfirm">
-          <input type="checkbox" id="ageConfirm" />
-          <span>I confirm I am at least 18 years old</span>
-        </label>
         <p class="bp-error hidden" id="ageError" role="alert"></p>
         <button type="button" class="btn btn-primary bp-big" id="bottomJoinBtn">Join</button>
         <p class="fine-print" id="bottomJoinStatus" role="status"></p>
@@ -423,8 +419,25 @@
     </div>
   </div>
 
+  <div id="agreeModal" class="modal-backdrop hidden" role="presentation">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="agreeTitle" tabindex="-1">
+      <button type="button" class="setup-close how-close" id="agreeCloseBtn" aria-label="Close">&times;</button>
+      <h2 id="agreeTitle">Before you join</h2>
+      <ul class="safety-list">
+        <li><strong>18+ only.</strong> You confirm you are at least 18 years old.</li>
+        <li><strong>Host airport laws.</strong> You will abide by all laws, security rules, and regulations of the host airport and local jurisdiction.</li>
+        <li><strong>Public post-security areas.</strong> All meetups take place in public post-security airport areas; use your own judgment.</li>
+        <li><strong>Liability &amp; Terms.</strong> MeetPort connects travelers and is not responsible for in-person interactions. By agreeing, you accept the <a href="privacy.html">Privacy Policy</a> and <a href="terms.html">Terms</a>.</li>
+      </ul>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" id="agreeJoinBtn">I Agree &amp; Join</button>
+        <button type="button" class="link-btn" id="agreeCancelBtn">Cancel</button>
+      </div>
+    </div>
+  </div>
+
   <div id="shareToast" class="share-toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=20261226n"></script>
+  <script src="app.js?v=20261226o"></script>
 </body>
 </html>

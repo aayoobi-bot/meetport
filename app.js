@@ -2333,11 +2333,22 @@ if (els.howToggle) {
 // One-time Safety & Liability notice (modal).
 // ---------------------------------------------------------------------------
 const SAFETY_KEY = "meetport_safety_accepted_v1";
+const AGREE_KEY = "meetport_safety_accepted_v2";
 let safetyPendingAction = null;
 let safetyReturnFocus = null;
 
 function safetyAccepted() {
-  try { return localStorage.getItem(SAFETY_KEY) === "1"; } catch { return !!state.disclaimer; }
+  try { return localStorage.getItem(AGREE_KEY) === "1" || localStorage.getItem(SAFETY_KEY) === "1"; } catch { return !!state.disclaimer; }
+}
+function joinAgreementAccepted() {
+  try { return localStorage.getItem(AGREE_KEY) === "1"; } catch { return false; }
+}
+function saveJoinAgreement() {
+  try {
+    localStorage.setItem(AGREE_KEY, "1");
+    localStorage.setItem(SAFETY_KEY, "1");
+  } catch {}
+  state.disclaimer = true;
 }
 state.disclaimer = safetyAccepted();
 
@@ -2481,15 +2492,7 @@ function preferredJoinName() {
 }
 
 function requireAge() {
-  const box = document.getElementById("ageConfirm");
-  const err = document.getElementById("ageError");
-  const ok = !!(box && box.checked);
-  if (err) {
-    err.textContent = ok ? "" : "Please confirm you are at least 18 years old.";
-    err.classList.toggle("hidden", ok);
-  }
-  if (!ok && box) box.focus();
-  return ok;
+  return true;
 }
 
 function getDeviceKey() {
@@ -3030,7 +3033,7 @@ async function bottomJoin() {
   const confirm = document.getElementById("bpConfirm");
   const scanned = confirm && !confirm.classList.contains("hidden") && bpState.parsed && !bpState.upgrade;
   if (scanned) {
-    await joinWithBoardingPass(false);
+    await withJoinAgreement(() => joinWithBoardingPass(false));
     return;
   }
   const form = document.getElementById("planTripForm");
@@ -3054,7 +3057,7 @@ async function bottomJoin() {
   }
   const status = document.getElementById("bottomJoinStatus");
   if (status) status.textContent = "";
-  await joinPlannedTrip();
+  await withJoinAgreement(() => joinPlannedTrip());
 }
 
 function openHowModal() {
@@ -3077,3 +3080,46 @@ if (howClose) howClose.addEventListener("click", closeHowModal);
 const howModal = document.getElementById("howModal");
 if (howModal) howModal.addEventListener("click", (e) => { if (e.target === howModal) closeHowModal(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeHowModal(); });
+
+// One-click agreement before joining: 18+, host airport laws, safety, liability.
+let pendingJoinAction = null;
+function openAgreeModal(action) {
+  pendingJoinAction = action;
+  const m = document.getElementById("agreeModal");
+  if (!m) return;
+  m.classList.remove("hidden");
+  document.body.classList.add("modal-open");
+  const btn = document.getElementById("agreeJoinBtn");
+  if (btn) setTimeout(() => btn.focus(), 30);
+}
+function closeAgreeModal() {
+  pendingJoinAction = null;
+  const m = document.getElementById("agreeModal");
+  if (m) m.classList.add("hidden");
+  document.body.classList.remove("modal-open");
+}
+function withJoinAgreement(action) {
+  if (joinAgreementAccepted()) {
+    saveJoinAgreement();
+    return action();
+  }
+  openAgreeModal(action);
+}
+(function bindAgreeModal() {
+  const agree = document.getElementById("agreeJoinBtn");
+  if (agree) agree.addEventListener("click", () => {
+    const action = pendingJoinAction;
+    saveJoinAgreement();
+    closeAgreeModal();
+    if (action) action();
+  });
+  ["agreeCloseBtn", "agreeCancelBtn"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("click", closeAgreeModal);
+  });
+  const modal = document.getElementById("agreeModal");
+  if (modal) modal.addEventListener("click", (e) => { if (e.target === modal) closeAgreeModal(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && modal && !modal.classList.contains("hidden")) closeAgreeModal();
+  });
+})();
