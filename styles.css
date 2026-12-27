@@ -1393,3 +1393,7 @@ body.signed-in .live-bar { margin-left: auto; justify-content: flex-end; flex: 1
   body.signed-in .brand-logo { height: 24px; }
   body.signed-in .live-pill { padding: 7px 9px; }
 }
+.how-modal { position: relative; width: min(720px, 100%); }
+.how-modal .demo-video { width: 100%; border-radius: 12px; margin-top: 8px; }
+.how-close { position: absolute; top: 8px; right: 8px; }
+button.topbar-how { font: inherit; cursor: pointer; }

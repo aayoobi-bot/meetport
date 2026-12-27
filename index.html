@@ -54,7 +54,7 @@
   </script>
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=20261226m" />
+  <link rel="stylesheet" href="styles.css?v=20261226n" />
 </head>
 <body>
   <script>try{if(localStorage.getItem("meetport_session"))document.body.classList.add("signed-in","booting")}catch(e){}</script>
@@ -64,7 +64,7 @@
         <img class="brand-logo" src="meetport-logo.png" alt="MeetPort — global airport layover networking" width="888" height="203" />
       </a>
       <nav class="topbar-links" aria-label="About MeetPort">
-        <a class="topbar-how" href="#howSection">How it works</a>
+        <button type="button" class="topbar-how" id="howItWorksBtn" aria-haspopup="dialog">How it works</button>
         <span class="global-pill">Any airport, worldwide</span>
       </nav>
       <div class="live-bar" id="liveBar">
@@ -125,8 +125,7 @@
             <label for="bpGate">Gate <span class="opt-tag">(optional)</span></label>
             <input id="bpGate" type="text" placeholder="e.g., B42" autocomplete="off" />
           </div>
-          <button type="button" class="btn btn-primary bp-big" id="bpJoinBtn">Join &amp; See Who's Here</button>
-          <button type="button" class="link-btn" id="bpConfirmCancel">Scan a different pass</button>
+            <button type="button" class="link-btn" id="bpConfirmCancel">Scan a different pass</button>
           <p class="fine-print" id="bpJoinStatus" role="status"></p>
         </div>
 
@@ -137,7 +136,6 @@
             <label for="planAirport">Airport</label>
             <input id="planAirport" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="3-letter code or city, e.g., IAD" />
           </div>
-          <button type="submit" class="btn btn-primary bp-big" id="planJoinBtn">Join &amp; Plan Ahead</button>
           <p class="fine-print" id="planStatus" role="status"></p>
         </form>
 
@@ -146,21 +144,14 @@
           <span>I confirm I am at least 18 years old</span>
         </label>
         <p class="bp-error hidden" id="ageError" role="alert"></p>
+        <button type="button" class="btn btn-primary bp-big" id="bottomJoinBtn">Join</button>
+        <p class="fine-print" id="bottomJoinStatus" role="status"></p>
 
       </div>
     </div>
   </section>
 
-  <section class="container video-section" id="howSection" aria-labelledby="howTitle">
-    <div class="card video-card">
-      <div class="video-head">
-        <h2 id="howTitle">How MeetPort Works</h2>
-        <p class="muted">See how a layover becomes a real conversation in three simple steps.</p>
-      </div>
-      <video class="demo-video" src="meetport-demo.mp4" controls playsinline preload="metadata" width="1280" height="720"
-             aria-label="MeetPort demo video: how MeetPort works"></video>
-    </div>
-  </section>
+
 
 
 
@@ -422,8 +413,18 @@
     </div>
   </div>
 
+  <div id="howModal" class="modal-backdrop hidden" role="presentation">
+    <div class="modal how-modal" role="dialog" aria-modal="true" aria-labelledby="howTitle" tabindex="-1">
+      <button type="button" class="setup-close how-close" id="howCloseBtn" aria-label="Close how it works">&times;</button>
+      <h2 id="howTitle">How MeetPort Works</h2>
+      <p class="muted">See how a layover becomes a real conversation in three simple steps.</p>
+      <video class="demo-video" id="howVideo" src="meetport-demo.mp4" controls playsinline preload="metadata" width="1280" height="720"
+             aria-label="MeetPort demo video: how MeetPort works"></video>
+    </div>
+  </div>
+
   <div id="shareToast" class="share-toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=20261226m"></script>
+  <script src="app.js?v=20261226n"></script>
 </body>
 </html>

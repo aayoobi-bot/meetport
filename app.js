@@ -2728,7 +2728,7 @@ function bpEls(upgrade) {
   return {
     camera: $("bpCamera"), video: $("bpVideo"), status: $("bpScanStatus"),
     error: $("bpError"), confirm: $("bpConfirm"), name: $("bpName"),
-    flight: $("bpFlight"), airports: $("bpAirports"), gate: $("bpGate"), join: $("bpJoinBtn"),
+    flight: $("bpFlight"), airports: $("bpAirports"), gate: $("bpGate"), join: $("bottomJoinBtn"),
   };
 }
 
@@ -2892,7 +2892,7 @@ async function joinWithBoardingPass(upgrade) {
   } finally {
     if (ui.join) {
       ui.join.disabled = false;
-      ui.join.textContent = upgrade ? "Verify & Go Live" : "Join & See Who's Here";
+      ui.join.textContent = upgrade ? "Verify & Go Live" : "Join";
     }
   }
 }
@@ -2972,7 +2972,7 @@ function bindBoardingPassUi() {
     e.target.value = "";
   });
   $("stopScanBtn").addEventListener("click", stopBpCamera);
-  $("bpJoinBtn").addEventListener("click", () => joinWithBoardingPass(false));
+  
   $("bpConfirmCancel").addEventListener("click", () => {
     bpState.parsed = null;
     $("bpConfirm").classList.add("hidden");
@@ -2982,7 +2982,7 @@ function bindBoardingPassUi() {
     form.classList.toggle("hidden");
     if (!form.classList.contains("hidden")) $("joinName").focus();
   });
-  $("planTripForm").addEventListener("submit", joinPlannedTrip);
+  $("planTripForm").addEventListener("submit", (e) => { e.preventDefault(); bottomJoin(); });
   if ($("emailFallbackBtn")) $("emailFallbackBtn").addEventListener("click", () => {
     const box = $("emailFallback");
     const open = box.classList.toggle("hidden") === false;
@@ -3024,12 +3024,56 @@ function bindBoardingPassUi() {
 }
 
 bindBoardingPassUi();
-const howLink = document.querySelector(".topbar-how");
-if (howLink) howLink.addEventListener("click", (e) => {
-  const how = document.getElementById("howSection");
-  if (!how) return;
-  e.preventDefault();
-  if (document.body.classList.contains("signed-in")) document.body.classList.add("show-how");
-  how.scrollIntoView({ behavior: "smooth", block: "start" });
-});
 
+
+async function bottomJoin() {
+  const confirm = document.getElementById("bpConfirm");
+  const scanned = confirm && !confirm.classList.contains("hidden") && bpState.parsed && !bpState.upgrade;
+  if (scanned) {
+    await joinWithBoardingPass(false);
+    return;
+  }
+  const form = document.getElementById("planTripForm");
+  const airportEl = document.getElementById("planAirport");
+  const name = preferredJoinName();
+  if (!name) {
+    if (form) form.classList.remove("hidden");
+    const status = document.getElementById("bottomJoinStatus");
+    if (status) status.textContent = "Please enter your name.";
+    const n = document.getElementById("joinName");
+    if (n) n.focus();
+    return;
+  }
+  const airportRaw = airportEl ? airportEl.value.trim() : "";
+  if (!airportRaw) {
+    if (form) form.classList.remove("hidden");
+    const status = document.getElementById("bottomJoinStatus");
+    if (status) status.textContent = "Please enter your airport.";
+    if (airportEl) airportEl.focus();
+    return;
+  }
+  const status = document.getElementById("bottomJoinStatus");
+  if (status) status.textContent = "";
+  await joinPlannedTrip();
+}
+
+function openHowModal() {
+  const m = document.getElementById("howModal");
+  if (!m) return;
+  m.classList.remove("hidden");
+}
+function closeHowModal() {
+  const m = document.getElementById("howModal");
+  const v = document.getElementById("howVideo");
+  if (v) { try { v.pause(); } catch {} }
+  if (m) m.classList.add("hidden");
+}
+const bottomBtn = document.getElementById("bottomJoinBtn");
+if (bottomBtn) bottomBtn.addEventListener("click", () => bottomJoin());
+const howBtn = document.getElementById("howItWorksBtn");
+if (howBtn) howBtn.addEventListener("click", openHowModal);
+const howClose = document.getElementById("howCloseBtn");
+if (howClose) howClose.addEventListener("click", closeHowModal);
+const howModal = document.getElementById("howModal");
+if (howModal) howModal.addEventListener("click", (e) => { if (e.target === howModal) closeHowModal(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeHowModal(); });
