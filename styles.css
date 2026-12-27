@@ -1602,3 +1602,30 @@ body:not(.signed-in) .join-date-field input:focus {
   body:not(.signed-in) #bottomJoinBtn { margin-top: 10px; }
   .join-mode { margin-bottom: 10px; }
 }
+
+/* Larger, viewport-proportional MeetPort logo on the signed-out pages (2026-12-27a) */
+body:not(.signed-in) .brand { flex-shrink: 0; }
+body:not(.signed-in) .brand-logo {
+  flex-shrink: 0;
+  max-width: none;
+  height: clamp(46px, 3vw + 10px, 50px);
+}
+@media (max-width: 600px) {
+  body:not(.signed-in) .topbar .container { padding-left: 10px; padding-right: 10px; }
+  body:not(.signed-in) .topbar-inner { gap: 8px; }
+  body:not(.signed-in) .topbar-links { gap: 6px; }
+  body:not(.signed-in) .topbar { padding: 9px 0; }
+  body:not(.signed-in) .brand-logo { height: clamp(36px, 10.2vw, 40px); }
+}
+@media (max-width: 380px) {
+  body:not(.signed-in) .topbar .container { padding-left: 8px; padding-right: 8px; }
+  body:not(.signed-in) .topbar-inner { gap: 6px; }
+  body:not(.signed-in) .topbar-links { gap: 5px; }
+  body:not(.signed-in) .topbar-how { padding-left: 8px; padding-right: 8px; font-size: 0.74rem; }
+  body:not(.signed-in) .global-pill { padding-left: 7px; padding-right: 7px; font-size: 0.68rem; }
+}
+@media (max-width: 340px) {
+  body:not(.signed-in) .topbar-how { padding-left: 6px; padding-right: 6px; font-size: 0.7rem; }
+  body:not(.signed-in) .global-pill { padding-left: 6px; padding-right: 6px; font-size: 0.64rem; }
+  body:not(.signed-in) .brand-logo { height: 32px; }
+}
