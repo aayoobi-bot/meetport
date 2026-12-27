@@ -1534,3 +1534,71 @@ body:not(.signed-in) .footer { color: #5c6a7c; }
   body:not(.signed-in) .footer { padding-bottom: 18px; }
   body:not(.signed-in) .join-fields input { font-size: 0.92rem; }
 }
+
+/* At the airport / Upcoming trip */
+.join-mode {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  margin: 2px 0 14px;
+  border-radius: 999px;
+  background: #f6efe4;
+  border: 1px solid #eadfce;
+}
+.join-mode-btn {
+  min-height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #5c5348;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.join-mode-btn[aria-selected="true"] {
+  background: #0c1c3a;
+  color: #fff;
+  box-shadow: 0 4px 10px rgba(12, 28, 58, 0.18);
+}
+.join-date-field { margin: 10px 0 0; }
+body:not(.signed-in) .join-date-field input {
+  min-height: 46px;
+  border-radius: 12px;
+  border-color: #e4ddd2;
+  background: #fffdfb;
+}
+body:not(.signed-in) .join-date-field input:focus {
+  border-color: #d4a24a;
+  box-shadow: 0 0 0 4px rgba(224, 163, 58, 0.22);
+}
+.upcoming-note {
+  margin: 12px 0 0;
+  color: #6a5a40;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+@media (max-width: 600px) {
+  body:not(.signed-in) .hero { padding-top: 12px; padding-bottom: 8px; }
+  body:not(.signed-in) .join-card h2 { margin-bottom: 8px; }
+  .join-mode { margin-bottom: 10px; }
+  .join-mode-btn { min-height: 38px; font-size: 0.88rem; }
+}
+@media (max-width: 600px) {
+  body:not(.signed-in) .hero h1 { font-size: 1.48rem; }
+  body:not(.signed-in) .hero p { font-size: 0.92rem; }
+  body:not(.signed-in) .bp-big { margin-top: 8px; min-height: 44px; }
+  body:not(.signed-in) #bottomJoinBtn { margin-top: 10px; min-height: 48px; }
+  body:not(.signed-in) .bp-privacy { margin-top: 8px; }
+  body:not(.signed-in) .footer { padding-top: 4px; padding-bottom: 10px; }
+  body:not(.signed-in) .join-card { padding-bottom: 14px; }
+}
+@media (min-width: 720px) {
+  body:not(.signed-in) .hero { padding-top: 16px; padding-bottom: 8px; }
+  body:not(.signed-in) .hero h1 { font-size: 1.9rem; }
+  body:not(.signed-in) .join-card { padding-top: 18px; padding-bottom: 16px; }
+  body:not(.signed-in) .footer { padding-top: 2px; padding-bottom: 8px; }
+  body:not(.signed-in) #bottomJoinBtn { margin-top: 10px; }
+  .join-mode { margin-bottom: 10px; }
+}

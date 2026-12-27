@@ -2938,6 +2938,9 @@ async function joinPlannedTrip(e) {
   if (!requireAge()) { status.textContent = ""; return; }
   status.textContent = "Joining…";
   try {
+    const upcoming = joinMode === "upcoming";
+    const dateEl = $("travelDateInput");
+    const travelDate = upcoming && dateEl && dateEl.value ? dateEl.value : undefined;
     const data = await api("/api/auth/quick-plan", {
       method: "POST",
       body: JSON.stringify({
@@ -2946,13 +2949,16 @@ async function joinPlannedTrip(e) {
         ageConfirmed: true,
         gate: undefined,
         deviceKey: getDeviceKey(),
+        mode: upcoming ? "upcoming" : "now",
+        travelDate,
       }),
     });
     applySignedInSession(data);
     state.airportQuery = airport.code;
     if (els.airportInput) els.airportInput.value = airport.code;
-    state.mode = "upcoming";
-    state.matchFilter = "upcoming";
+    state.mode = upcoming ? "upcoming" : "live";
+    state.matchFilter = upcoming ? "upcoming" : "live";
+    if (upcoming && travelDate) state.travelDate = travelDate;
     await refreshMe();
     state.activeTab = "matches";
     try { sessionStorage.setItem(TAB_KEY, "matches"); } catch {}
@@ -3030,7 +3036,7 @@ bindBoardingPassUi();
 
 async function bottomJoin() {
   const confirm = document.getElementById("bpConfirm");
-  const scanned = confirm && !confirm.classList.contains("hidden") && bpState.parsed && !bpState.upgrade;
+  const scanned = joinMode !== "upcoming" && confirm && !confirm.classList.contains("hidden") && bpState.parsed && !bpState.upgrade;
   if (scanned) {
     await withJoinAgreement(() => joinWithBoardingPass(false));
     return;
@@ -3121,4 +3127,40 @@ function withJoinAgreement(action) {
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && modal && !modal.classList.contains("hidden")) closeAgreeModal();
   });
+})();
+
+// At the airport / Upcoming trip toggle on the join card.
+let joinMode = "now";
+function setJoinMode(mode) {
+  joinMode = mode === "upcoming" ? "upcoming" : "now";
+  const upcoming = joinMode === "upcoming";
+  const nowBtn = document.getElementById("modeNowBtn");
+  const upBtn = document.getElementById("modeUpcomingBtn");
+  if (nowBtn) nowBtn.setAttribute("aria-selected", String(!upcoming));
+  if (upBtn) upBtn.setAttribute("aria-selected", String(upcoming));
+  const dateField = document.getElementById("travelDateField");
+  if (dateField) dateField.classList.toggle("hidden", !upcoming);
+  const pass = document.getElementById("airportPassBlock");
+  if (pass) pass.classList.toggle("hidden", upcoming);
+  const note = document.getElementById("upcomingNote");
+  if (note) note.classList.toggle("hidden", !upcoming);
+  if (upcoming) {
+    stopBpCamera();
+    const confirm = document.getElementById("bpConfirm");
+    if (confirm) confirm.classList.add("hidden");
+    const cam = document.getElementById("bpCamera");
+    if (cam) cam.classList.add("hidden");
+  }
+}
+(function bindJoinMode() {
+  const nowBtn = document.getElementById("modeNowBtn");
+  const upBtn = document.getElementById("modeUpcomingBtn");
+  if (nowBtn) nowBtn.addEventListener("click", () => setJoinMode("now"));
+  if (upBtn) upBtn.addEventListener("click", () => setJoinMode("upcoming"));
+  const dateEl = document.getElementById("travelDateInput");
+  if (dateEl) {
+    const today = new Date();
+    const iso = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
+    dateEl.min = iso;
+  }
 })();

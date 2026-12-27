@@ -54,7 +54,7 @@
   </script>
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=20261226q" />
+  <link rel="stylesheet" href="styles.css?v=20261226r" />
 </head>
 <body>
   <script>try{if(localStorage.getItem("meetport_session"))document.body.classList.add("signed-in","booting")}catch(e){}</script>
@@ -97,6 +97,10 @@
     <div class="card join-card">
       <div id="bpJoinView">
         <h2 id="joinTitle">Join MeetPort</h2>
+        <div class="join-mode" role="tablist" aria-label="How are you joining?">
+          <button type="button" class="join-mode-btn" id="modeNowBtn" role="tab" aria-selected="true" data-join-mode="now">At the airport</button>
+          <button type="button" class="join-mode-btn" id="modeUpcomingBtn" role="tab" aria-selected="false" data-join-mode="upcoming">Upcoming trip</button>
+        </div>
         <div class="join-fields">
           <div class="field join-name-field">
             <label for="joinName">Your name</label>
@@ -107,6 +111,11 @@
             <input id="planAirport" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="3-letter code or city, e.g., IAD" />
           </div>
         </div>
+        <div class="field join-date-field hidden" id="travelDateField">
+          <label for="travelDateInput">Travel date <span class="opt-tag">(optional)</span></label>
+          <input id="travelDateInput" type="date" />
+        </div>
+        <div id="airportPassBlock">
         <div class="bp-divider" role="separator"><span>or verify with a boarding pass</span></div>
         <div class="bp-pass-actions">
           <button type="button" class="btn btn-secondary bp-big bp-pass-btn" id="scanPassBtn">Scan Boarding Pass</button>
@@ -114,6 +123,8 @@
         </div>
         <input type="file" id="passFileInput" accept="image/*" hidden />
         <p class="bp-privacy">Scanned 100% on your phone — your confirmation code is never stored or shared.</p>
+        </div>
+        <p class="upcoming-note hidden" id="upcomingNote">Arrange a meetup before you fly — you can verify with your boarding pass once you check in.</p>
 
         <div id="bpCamera" class="bp-camera hidden">
           <video id="bpVideo" playsinline muted autoplay></video>
@@ -439,6 +450,6 @@
 
   <div id="shareToast" class="share-toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=20261226q"></script>
+  <script src="app.js?v=20261226r"></script>
 </body>
 </html>
