@@ -1384,3 +1384,12 @@ body.signed-in .live-bar { margin-left: auto; justify-content: flex-end; flex: 1
   body.signed-in .live-bar { gap: 6px; }
   body.signed-in .btn-verify-pass { flex: 1 1 auto; }
 }
+.verify-short { display: none; }
+@media (max-width: 520px) {
+  body.signed-in .verify-long { display: none; }
+  body.signed-in .verify-short { display: inline; }
+  body.signed-in .live-bar { flex-wrap: nowrap; gap: 6px; }
+  body.signed-in .btn-verify-pass { flex: 0 0 auto; padding: 6px 10px; }
+  body.signed-in .brand-logo { height: 24px; }
+  body.signed-in .live-pill { padding: 7px 9px; }
+}
