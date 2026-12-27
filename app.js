@@ -2939,7 +2939,7 @@ async function joinPlannedTrip(e) {
   status.textContent = "Joining…";
   try {
     const upcoming = joinMode === "upcoming";
-    const dateEl = $("travelDateInput");
+    const dateEl = $("joinTravelDateInput");
     const travelDate = upcoming && dateEl && dateEl.value ? dateEl.value : undefined;
     const data = await api("/api/auth/quick-plan", {
       method: "POST",
@@ -3134,11 +3134,11 @@ let joinMode = "now";
 function setJoinMode(mode) {
   joinMode = mode === "upcoming" ? "upcoming" : "now";
   const upcoming = joinMode === "upcoming";
-  const nowBtn = document.getElementById("modeNowBtn");
-  const upBtn = document.getElementById("modeUpcomingBtn");
+  const nowBtn = document.getElementById("joinModeNowBtn");
+  const upBtn = document.getElementById("joinModeUpcomingBtn");
   if (nowBtn) nowBtn.setAttribute("aria-selected", String(!upcoming));
   if (upBtn) upBtn.setAttribute("aria-selected", String(upcoming));
-  const dateField = document.getElementById("travelDateField");
+  const dateField = document.getElementById("joinTravelDateField");
   if (dateField) dateField.classList.toggle("hidden", !upcoming);
   const pass = document.getElementById("airportPassBlock");
   if (pass) pass.classList.toggle("hidden", upcoming);
@@ -3153,11 +3153,11 @@ function setJoinMode(mode) {
   }
 }
 (function bindJoinMode() {
-  const nowBtn = document.getElementById("modeNowBtn");
-  const upBtn = document.getElementById("modeUpcomingBtn");
+  const nowBtn = document.getElementById("joinModeNowBtn");
+  const upBtn = document.getElementById("joinModeUpcomingBtn");
   if (nowBtn) nowBtn.addEventListener("click", () => setJoinMode("now"));
   if (upBtn) upBtn.addEventListener("click", () => setJoinMode("upcoming"));
-  const dateEl = document.getElementById("travelDateInput");
+  const dateEl = document.getElementById("joinTravelDateInput");
   if (dateEl) {
     const today = new Date();
     const iso = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");

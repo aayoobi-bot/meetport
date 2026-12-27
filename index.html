@@ -54,7 +54,7 @@
   </script>
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=20261226r" />
+  <link rel="stylesheet" href="styles.css?v=20261226s" />
 </head>
 <body>
   <script>try{if(localStorage.getItem("meetport_session"))document.body.classList.add("signed-in","booting")}catch(e){}</script>
@@ -88,7 +88,7 @@
 
   <section class="hero container">
     <h1>Give the screen a break and enjoy real human interaction.</h1>
-    <p>Trade the awkward gate wait for genuine human connection with accomplished travelers nearby—at any airport in the world.</p>
+    <p>Trade the boring gate wait for genuine human connection with accomplished travelers nearby—at any airport in the world.</p>
   </section>
 
 
@@ -98,8 +98,8 @@
       <div id="bpJoinView">
         <h2 id="joinTitle">Join MeetPort</h2>
         <div class="join-mode" role="tablist" aria-label="How are you joining?">
-          <button type="button" class="join-mode-btn" id="modeNowBtn" role="tab" aria-selected="true" data-join-mode="now">At the airport</button>
-          <button type="button" class="join-mode-btn" id="modeUpcomingBtn" role="tab" aria-selected="false" data-join-mode="upcoming">Upcoming trip</button>
+          <button type="button" class="join-mode-btn" id="joinModeNowBtn" role="tab" aria-selected="true" data-join-mode="now">At the airport</button>
+          <button type="button" class="join-mode-btn" id="joinModeUpcomingBtn" role="tab" aria-selected="false" data-join-mode="upcoming">Upcoming trip</button>
         </div>
         <div class="join-fields">
           <div class="field join-name-field">
@@ -111,9 +111,9 @@
             <input id="planAirport" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="3-letter code or city, e.g., IAD" />
           </div>
         </div>
-        <div class="field join-date-field hidden" id="travelDateField">
-          <label for="travelDateInput">Travel date <span class="opt-tag">(optional)</span></label>
-          <input id="travelDateInput" type="date" />
+        <div class="field join-date-field hidden" id="joinTravelDateField">
+          <label for="joinTravelDateInput">Travel date <span class="opt-tag">(optional)</span></label>
+          <input id="joinTravelDateInput" type="date" />
         </div>
         <div id="airportPassBlock">
         <div class="bp-divider" role="separator"><span>or verify with a boarding pass</span></div>
@@ -450,6 +450,6 @@
 
   <div id="shareToast" class="share-toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=20261226r"></script>
+  <script src="app.js?v=20261226s"></script>
 </body>
 </html>
