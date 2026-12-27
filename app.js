@@ -461,7 +461,7 @@ function setLinkedinStatus(html, kind) {
 function showSavedLinkedIn() {
   if (state.linkedinUrl) {
     setLinkedinStatus('✓ Saved: <a href="' + escapeHtml(state.linkedinUrl) + '" target="_blank" rel="noopener noreferrer">linkedin.com/in/' + escapeHtml(linkedinSlug(state.linkedinUrl)) + "</a>" +
-      (state.user ? "" : " · Sign in with email to share it with travelers you match with."), "ok");
+      (state.user ? "" : " · Join to share it with travelers you match with."), "ok");
   } else {
     setLinkedinStatus("Paste your profile link or type your LinkedIn name. Travelers you match with can open it from your card.", "");
   }
@@ -647,7 +647,7 @@ function render() {
           (m.flight ? " · " + escapeHtml(m.flight) : "") + (m.live ? "" : " · ~" + m.walk + " min walk") + "</span>" +
         "<span>" + (m.live && m.mode === "upcoming"
           ? "Planning to be at <strong>" + escapeHtml(airport.code) + "</strong> on <strong>" + escapeHtml(formatTravelDate(m.travelDate)) + "</strong>"
-          : "<strong>" + m.overlap + " min</strong> layover overlap") + (m.live ? (m.boardingPassVerified ? " · Boarding pass verified" : m.plannedTrip ? " · Planned trip" : " · Signed in with email") : " · " + escapeHtml(m.verified) + " verified") + "</span>" +
+          : "<strong>" + m.overlap + " min</strong> layover overlap") + (m.live ? (m.boardingPassVerified ? " · Boarding pass verified" : m.plannedTrip ? " · Planned trip" : " · Signed in") : " · " + escapeHtml(m.verified) + " verified") + "</span>" +
       "</div>" +
       (m.linkedinUrl
         ? '<a class="match-linkedin" href="' + escapeHtml(m.linkedinUrl) + '" target="_blank" rel="noopener noreferrer"><span class="li-icon" aria-hidden="true">in</span>View LinkedIn profile</a>'
@@ -1273,18 +1273,20 @@ function setSigninStatus(text, isError) {
 
 function renderAccount(airport) {
   const signedIn = !!state.user;
-  els.signinActions.classList.toggle("hidden", signedIn);
+  if (els.signinActions) els.signinActions.classList.toggle("hidden", signedIn);
   els.signedInRow.classList.toggle("hidden", !signedIn);
-  els.emailInput.disabled = signedIn;
+  if (els.emailInput) els.emailInput.disabled = signedIn;
   if (signedIn) {
     if (state.user.boardingPassVerified) els.signedInBadge.textContent = "✓ Boarding Pass Verified";
     else if (state.user.plannedTrip) els.signedInBadge.textContent = "✓ Planned Trip · " + (state.user.name || "signed in");
     else if (isPassAccount(state.user)) els.signedInBadge.textContent = "✓ Signed in";
     else els.signedInBadge.textContent = "✓ Signed in as " + state.user.email;
-    els.emailInput.value = state.user.email;
+    if (els.emailInput) els.emailInput.value = state.user.email;
   }
-  els.emailSigninBtn.disabled = state.signingIn;
-  els.emailSigninBtn.textContent = state.signingIn ? "Signing in…" : "Sign in with Email";
+  if (els.emailSigninBtn) {
+    els.emailSigninBtn.disabled = state.signingIn;
+    els.emailSigninBtn.textContent = state.signingIn ? "Signing in…" : "Sign in with Email";
+  }
 
   const upcomingMode = state.mode === "upcoming";
   els.goLiveBtn.disabled = !airport || (upcomingMode && !state.travelDate);
@@ -1299,8 +1301,8 @@ function renderAccount(airport) {
   els.goLiveStatus.classList.remove("live", "scheduled");
   if (!signedIn) {
     els.goLiveStatus.textContent = upcomingMode
-      ? "Sign in with email above to schedule your upcoming layover and connect ahead of time."
-      : "Sign in with email above to appear live to travelers at your airport.";
+      ? "Join with a boarding pass or plan an upcoming trip to schedule your layover."
+      : "Join with a boarding pass or plan an upcoming trip to appear to travelers at your airport.";
   } else if (upcomingMode) {
     const same = airport && planned.find((l) => l.airport_code === airport.code && l.travel_date === state.travelDate);
     if (same) {
@@ -1462,8 +1464,8 @@ async function signOut() {
   try { sessionStorage.removeItem(TAB_KEY); } catch {}
   state.landed = false;
   document.body.classList.remove("show-how");
-  els.emailInput.value = "";
-  setSigninStatus("Signed out. Sign in with email so nearby travelers can see you and say hello back.", false);
+  if (els.emailInput) els.emailInput.value = "";
+  setSigninStatus("Signed out. Join with a boarding pass or plan an upcoming trip.", false);
   matchesLoadedFor = {};
   render();
 }
@@ -1510,9 +1512,8 @@ async function goLive() {
   const airport = resolveAirport(state.airportQuery);
   if (!airport || airport.pending) return;
   if (!state.user) {
-    setSigninStatus(state.mode === "upcoming" ? "Please sign in with your email first to schedule your layover." : "Please sign in with your email first to go live.", true);
-    els.emailInput.focus();
-    els.emailInput.scrollIntoView({ behavior: "smooth", block: "center" });
+    setSigninStatus(state.mode === "upcoming" ? "Please join with a boarding pass or plan an upcoming trip first." : "Please join with a boarding pass or plan an upcoming trip first.", true);
+    if (els.emailInput) { els.emailInput.focus(); els.emailInput.scrollIntoView({ behavior: "smooth", block: "center" }); }
     return;
   }
   els.goLiveBtn.disabled = true;
@@ -1571,8 +1572,8 @@ async function goLive() {
 
 async function sendHello(m, airport) {
   if (!state.user) {
-    setSigninStatus("Sign in with your email to say hello to live travelers.", true);
-    els.emailInput.scrollIntoView({ behavior: "smooth", block: "center" });
+    setSigninStatus("Please join with a boarding pass or plan an upcoming trip to say hello.", true);
+    if (els.emailInput) els.emailInput.scrollIntoView({ behavior: "smooth", block: "center" });
     return;
   }
   try {
@@ -1983,8 +1984,8 @@ try {
   }
 } catch {}
 
-els.emailSigninBtn.addEventListener("click", signInWithEmail);
-els.emailInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); signInWithEmail(); } });
+if (els.emailSigninBtn) els.emailSigninBtn.addEventListener("click", signInWithEmail);
+if (els.emailInput) els.emailInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); signInWithEmail(); } });
 els.signOutBtn.addEventListener("click", signOut);
 els.goLiveBtn.addEventListener("click", goLive);
 
@@ -2266,7 +2267,7 @@ function setTab(tab, userAction) {
 function placeSignin() {
   const block = els.emailSignin;
   if (!block) return;
-  const target = state.user ? (els.setupAccountSlot || els.profileSigninSlot) : els.joinSlot;
+  const target = els.setupAccountSlot || els.profileSigninSlot;
   if (target && block.parentElement !== target) target.appendChild(block);
 }
 
@@ -2776,7 +2777,7 @@ function renderBpConfirm(upgrade) {
 function handleDecodedText(text, upgrade) {
   const parsed = parseBoardingPass(text);
   if (!parsed) {
-    showBpError(upgrade, "Couldn't spot a boarding pass barcode in that image — try a clearer screenshot of the barcode or join with email below.");
+    showBpError(upgrade, "Couldn't spot a boarding pass barcode in that image — try a clearer screenshot of the barcode or or plan an upcoming trip.");
     return false;
   }
   stopBpCamera();
@@ -2827,10 +2828,10 @@ async function handlePassFile(file, upgrade) {
   try {
     const text = await decodeImageFile(file);
     if (!text || !handleDecodedText(text, upgrade)) {
-      if (!text) showBpError(upgrade, "Couldn't spot a boarding pass barcode in that image — try a clearer screenshot of the barcode or join with email below.");
+      if (!text) showBpError(upgrade, "Couldn't spot a boarding pass barcode in that image — try a clearer screenshot of the barcode or or plan an upcoming trip.");
     }
   } catch {
-    showBpError(upgrade, "Couldn't spot a boarding pass barcode in that image — try a clearer screenshot of the barcode or join with email below.");
+    showBpError(upgrade, "Couldn't spot a boarding pass barcode in that image — try a clearer screenshot of the barcode or or plan an upcoming trip.");
   }
 }
 
@@ -2982,7 +2983,7 @@ function bindBoardingPassUi() {
     if (!form.classList.contains("hidden")) $("joinName").focus();
   });
   $("planTripForm").addEventListener("submit", joinPlannedTrip);
-  $("emailFallbackBtn").addEventListener("click", () => {
+  if ($("emailFallbackBtn")) $("emailFallbackBtn").addEventListener("click", () => {
     const box = $("emailFallback");
     const open = box.classList.toggle("hidden") === false;
     $("emailFallbackBtn").setAttribute("aria-expanded", String(open));

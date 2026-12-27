@@ -54,7 +54,7 @@
   </script>
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=20261226l" />
+  <link rel="stylesheet" href="styles.css?v=20261226m" />
 </head>
 <body>
   <script>try{if(localStorage.getItem("meetport_session"))document.body.classList.add("signed-in","booting")}catch(e){}</script>
@@ -147,8 +147,6 @@
         </label>
         <p class="bp-error hidden" id="ageError" role="alert"></p>
 
-        <button type="button" class="link-btn bp-email-toggle" id="emailFallbackBtn" aria-expanded="false">Returning with email? Sign in</button>
-        <div id="emailFallback" class="hidden"><div id="joinSlot"></div></div>
       </div>
     </div>
   </section>
@@ -271,18 +269,11 @@
 
       <div id="profileSigninSlot"></div>
       <div class="email-signin" id="emailSignin">
-        <div class="field">
-          <label for="emailInput">Email</label>
-          <input id="emailInput" type="email" placeholder="you@example.com" autocomplete="email" inputmode="email" />
-        </div>
-        <div class="signin-actions" id="signinActions">
-          <button type="button" id="emailSigninBtn" class="btn btn-primary">Sign in with Email</button>
-        </div>
         <div class="signed-in-row hidden" id="signedInRow">
           <span class="badge badge-success" id="signedInBadge">✓ Signed in</span>
           <button type="button" id="signOutBtn" class="btn btn-secondary">Sign out</button>
         </div>
-        <p class="fine-print" id="signinStatus" role="status" aria-live="polite">Sign in so nearby travelers can see you and say hello back.</p>
+        <p class="fine-print" id="signinStatus" role="status" aria-live="polite"></p>
       </div>
 
       <div class="verify-row">
@@ -433,6 +424,6 @@
 
   <div id="shareToast" class="share-toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=20261226l"></script>
+  <script src="app.js?v=20261226m"></script>
 </body>
 </html>
