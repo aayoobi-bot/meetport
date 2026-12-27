@@ -521,7 +521,13 @@ function render() {
   els.phoneBtn.setAttribute("aria-pressed", String(state.phone));
   els.phoneBtnLabel.textContent = state.phone ? "✓ Phone Verified" : "Verify Phone (Optional)";
 
-  if (state.linkedin && state.phone) {
+  if (state.user && state.user.boardingPassVerified) {
+    els.trustBadge.className = "badge badge-success";
+    els.trustBadge.textContent = "Boarding Pass Verified";
+  } else if (state.user && state.user.plannedTrip) {
+    els.trustBadge.className = "badge badge-accent";
+    els.trustBadge.textContent = "Planned Trip";
+  } else if (state.linkedin && state.phone) {
     els.trustBadge.className = "badge badge-success";
     els.trustBadge.textContent = "LinkedIn Added · Phone Badge";
   } else if (state.linkedin) {
@@ -631,7 +637,7 @@ function render() {
       '<div class="match-head">' +
         '<div class="avatar" aria-hidden="true">' + initials(m.name) + "</div>" +
         "<div>" +
-          '<div class="match-name">' + escapeHtml(m.name) + statusBadge(m) + "</div>" +
+          '<div class="match-name">' + escapeHtml(m.name) + statusBadge(m) + travelerBadgeHtml(m.boardingPassVerified, m.plannedTrip) + "</div>" +
           '<div class="match-role">' + escapeHtml(m.role) + (m.org ? " · " + escapeHtml(m.org) : "") + "</div>" +
         "</div>" +
         '<span class="match-score">' + m.score + "% match</span>" +
@@ -1271,7 +1277,10 @@ function renderAccount(airport) {
   els.signedInRow.classList.toggle("hidden", !signedIn);
   els.emailInput.disabled = signedIn;
   if (signedIn) {
-    els.signedInBadge.textContent = "✓ Signed in as " + state.user.email;
+    if (state.user.boardingPassVerified) els.signedInBadge.textContent = "✓ Boarding Pass Verified";
+    else if (state.user.plannedTrip) els.signedInBadge.textContent = "✓ Planned Trip · " + (state.user.name || "signed in");
+    else if (isPassAccount(state.user)) els.signedInBadge.textContent = "✓ Signed in";
+    else els.signedInBadge.textContent = "✓ Signed in as " + state.user.email;
     els.emailInput.value = state.user.email;
   }
   els.emailSigninBtn.disabled = state.signingIn;
@@ -1337,6 +1346,8 @@ function liveToMatch(t, idx) {
     overlap: Math.max(30, windowMins - idx * 5),
     score,
     verified: "",
+    boardingPassVerified: !!t.boardingPassVerified,
+    plannedTrip: !!t.plannedTrip,
     icebreakers: [
       "Hi " + first + ", I see we're both at " + t.airport_code + " — up for a good conversation before our flights?",
       "Looks like we're connecting through the same airport. Would love to say hello in person near the gate.",
@@ -1705,6 +1716,7 @@ function conversationCard(c, unseenIds) {
     '<div class="chat-thread" data-thread="' + escapeHtml(key) + '">' +
       c.messages.map((m) => chatBubble(m, unseenIds)).join("") +
     "</div>" +
+    '<div class="meet-suggest"><button type="button" data-suggest-meetup="' + escapeHtml(key) + '">Suggest a meetup</button></div>' +
     '<form class="chat-reply" data-thread-form="' + escapeHtml(key) + '">' +
       composeBarHtml(key, first, draft) +
     "</form>" +
@@ -2254,6 +2266,7 @@ function placeSignin() {
 }
 
 function applyLayout() {
+  updateVerifyButton();
   const signedIn = !!state.user;
   const body = document.body;
   const booting = body.classList.contains("booting") && !signedIn;
@@ -2448,3 +2461,561 @@ applyLayout = function () {
   if (!state.user && state.setupOpen) closeSetupModal();
 };
 
+
+// ---------------------------------------------------------------------------
+// Boarding pass join + Plan an upcoming trip
+// ---------------------------------------------------------------------------
+const DEVICE_KEY = "meetport_device_key";
+
+function getDeviceKey() {
+  try {
+    let k = localStorage.getItem(DEVICE_KEY);
+    if (!k) {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      k = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+      localStorage.setItem(DEVICE_KEY, k);
+    }
+    return k;
+  } catch {
+    return "anon-" + Math.random().toString(16).slice(2) + Date.now().toString(16);
+  }
+}
+
+function isPassAccount(user) {
+  return !!(user && (user.passAccount || /^(bp|plan)\+[a-z0-9]+@pass\.meetportapp\.com$/i.test(user.email || "")));
+}
+
+function travelerBadgeHtml(verified, planned) {
+  if (verified) return ' <span class="bp-badge verified">Boarding Pass Verified</span>';
+  if (planned) return ' <span class="bp-badge planned">Planned Trip</span>';
+  return "";
+}
+
+// ---- IATA BCBP (Resolution 792) ----
+const BP_TITLES = new Set(["MR", "MS", "MRS", "MISS", "DR", "MSTR", "PROF", "SIR"]);
+
+function titleCaseName(s) {
+  return String(s || "").toLowerCase().replace(/(^|[\s'-])([a-z])/g, (m, a, b) => a + b.toUpperCase()).trim();
+}
+
+function formatPassengerName(raw) {
+  let s = String(raw || "").replace(/\s+/g, " ").trim();
+  if (!s) return "";
+  const parts = s.split("/");
+  let last = (parts[0] || "").trim();
+  let first = (parts[1] || "").trim();
+  const stripTitle = (v) => {
+    const bits = v.split(" ").filter(Boolean);
+    while (bits.length > 1 && BP_TITLES.has(bits[bits.length - 1].replace(/\./g, "").toUpperCase())) bits.pop();
+    if (bits.length === 1 && BP_TITLES.has(bits[0].toUpperCase())) return "";
+    return bits.join(" ");
+  };
+  last = stripTitle(last);
+  first = stripTitle(first);
+  const full = [first, last].filter(Boolean).join(" ");
+  return titleCaseName(full || s.replace("/", " "));
+}
+
+function julianToIso(julian) {
+  const day = parseInt(julian, 10);
+  if (!day || day < 1 || day > 366) return "";
+  const now = new Date();
+  const y = now.getUTCFullYear();
+  let best = null;
+  for (const year of [y - 1, y, y + 1]) {
+    const d = new Date(Date.UTC(year, 0, day));
+    const iso = d.toISOString().slice(0, 10);
+    const diff = Math.abs(d.getTime() - now.getTime());
+    if (!best || diff < best.diff) best = { iso, diff };
+  }
+  return best ? best.iso : "";
+}
+
+function cleanFlight(carrier, num) {
+  const c = String(carrier || "").replace(/\s+/g, "").toUpperCase();
+  let n = String(num || "").replace(/\s+/g, "");
+  n = n.replace(/^0+/, "") || n;
+  if (!c && !n) return "";
+  return (c + (n ? " " + n : "")).trim();
+}
+
+function parseLegAt(s, start) {
+  // start points at the 7-char PNR. Returns leg + next index after mandatory block, or null.
+  if (start + 36 > s.length) return null;
+  const origin = s.slice(start + 7, start + 10).trim().toUpperCase();
+  const dest = s.slice(start + 10, start + 13).trim().toUpperCase();
+  if (!/^[A-Z]{3}$/.test(origin) || !/^[A-Z]{3}$/.test(dest)) return null;
+  let carrier = s.slice(start + 13, start + 16);
+  let flightNum = s.slice(start + 16, start + 21);
+  let julian = s.slice(start + 21, start + 24).trim();
+  let shift = 0;
+  // Some sample passes insert an extra character before the 2-letter carrier.
+  // If the Julian day is not 3 digits, try the nearby alignment that restores it.
+  if (!/^\d{3}$/.test(julian)) {
+    for (const delta of [1, -1]) {
+      const j = s.slice(start + 21 + delta, start + 24 + delta).trim();
+      const c = s.slice(start + 13 + delta, start + 16 + delta);
+      if (/^\d{3}$/.test(j) && /[A-Z0-9]/i.test(c)) {
+        shift = delta;
+        carrier = c;
+        flightNum = s.slice(start + 16 + delta, start + 21 + delta);
+        julian = j;
+        break;
+      }
+    }
+  }
+  const varSizeRaw = s.slice(start + 35, start + 37).trim();
+  let varSize = 0;
+  if (/^[0-9A-Fa-f]{2}$/.test(varSizeRaw)) varSize = parseInt(varSizeRaw, 16);
+  // PNR is intentionally not returned.
+  return {
+    origin,
+    dest,
+    flight: cleanFlight(carrier, flightNum),
+    flightDate: /^\d{3}$/.test(julian) ? julianToIso(julian) : "",
+    next: start + 37 + shift + varSize,
+  };
+}
+
+function parseBoardingPass(text) {
+  const s = String(text || "").replace(/[\r\n]+/g, "");
+  if (!/^M[1-9]/.test(s) || s.length < 23) return null;
+  const legsWanted = parseInt(s[1], 10) || 1;
+  const name = formatPassengerName(s.slice(2, 22));
+  const legs = [];
+  // First leg: electronic ticket indicator at index 22, PNR at 23.
+  let cursor = 23;
+  for (let i = 0; i < legsWanted && i < 4; i++) {
+    const leg = parseLegAt(s, cursor);
+    if (!leg) break;
+    legs.push(leg);
+    cursor = leg.next;
+  }
+  if (!legs.length || !name) return null;
+  const airports = [];
+  legs.forEach((l) => {
+    [l.origin, l.dest].forEach((a) => { if (!airports.includes(a)) airports.push(a); });
+  });
+  return {
+    name,
+    airports,
+    flight: legs[0].flight,
+    flightDate: legs[0].flightDate,
+    legs: legs.map((l) => ({ origin: l.origin, dest: l.dest, flight: l.flight, flightDate: l.flightDate })),
+  };
+}
+
+// ---- Decoding (native BarcodeDetector, ZXing fallback for iOS Safari) ----
+let zxingPromise = null;
+function loadZxing() {
+  if (window.ZXing) return Promise.resolve(window.ZXing);
+  if (!zxingPromise) {
+    zxingPromise = new Promise((resolve, reject) => {
+      const el = document.createElement("script");
+      el.src = "vendor/zxing.min.js";
+      el.onload = () => resolve(window.ZXing);
+      el.onerror = () => reject(new Error("decoder"));
+      document.head.appendChild(el);
+    });
+  }
+  return zxingPromise;
+}
+
+function decodeWithZxing(canvas) {
+  return loadZxing().then((Z) => {
+    const hints = new Map();
+    hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [
+      Z.BarcodeFormat.PDF_417,
+      Z.BarcodeFormat.AZTEC,
+      Z.BarcodeFormat.QR_CODE,
+      Z.BarcodeFormat.DATA_MATRIX,
+    ]);
+    hints.set(Z.DecodeHintType.TRY_HARDER, true);
+    const reader = new Z.MultiFormatReader();
+    reader.setHints(hints);
+    const source = new Z.HTMLCanvasElementLuminanceSource(canvas);
+    const attempts = [
+      () => new Z.BinaryBitmap(new Z.HybridBinarizer(source)),
+      () => new Z.BinaryBitmap(new Z.GlobalHistogramBinarizer(source)),
+    ];
+    for (const make of attempts) {
+      try {
+        const result = reader.decode(make());
+        if (result && result.getText()) return result.getText();
+      } catch {}
+      try { reader.reset(); } catch {}
+    }
+    return "";
+  }).catch(() => "");
+}
+
+async function decodeCanvas(canvas) {
+  if ("BarcodeDetector" in window) {
+    try {
+      const detector = new BarcodeDetector({ formats: ["pdf417", "aztec", "qr_code", "data_matrix"] });
+      const codes = await detector.detect(canvas);
+      const hit = (codes || []).find((c) => c.rawValue);
+      if (hit) return hit.rawValue;
+    } catch {}
+  }
+  return await decodeWithZxing(canvas);
+}
+
+function drawToCanvas(source, w, h) {
+  const canvas = document.createElement("canvas");
+  const max = 1600;
+  const scale = Math.min(1, max / Math.max(w, h));
+  canvas.width = Math.max(1, Math.round(w * scale));
+  canvas.height = Math.max(1, Math.round(h * scale));
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+async function decodeImageFile(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = reject;
+      im.src = url;
+    });
+    const canvas = drawToCanvas(img, img.naturalWidth || img.width, img.naturalHeight || img.height);
+    return await decodeCanvas(canvas);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+// ---- UI state ----
+const bpState = { parsed: null, airport: "", stream: null, timer: null, upgrade: false, scanning: false };
+
+function bpEls(upgrade) {
+  if (upgrade) {
+    return {
+      camera: $("verifyCamera"), video: $("verifyVideo"), status: $("verifyScanStatus"),
+      error: $("verifyError"), confirm: $("verifyConfirm"), name: $("verifyName"),
+      flight: $("verifyFlight"), airports: $("verifyAirports"), gate: null, join: $("verifyJoinBtn"),
+    };
+  }
+  return {
+    camera: $("bpCamera"), video: $("bpVideo"), status: $("bpScanStatus"),
+    error: $("bpError"), confirm: $("bpConfirm"), name: $("bpName"),
+    flight: $("bpFlight"), airports: $("bpAirports"), gate: $("bpGate"), join: $("bpJoinBtn"),
+  };
+}
+
+function showBpError(upgrade, msg) {
+  const e = bpEls(upgrade).error;
+  if (!e) return;
+  e.textContent = msg || "";
+  e.classList.toggle("hidden", !msg);
+}
+
+function stopBpCamera() {
+  bpState.scanning = false;
+  clearTimeout(bpState.timer);
+  bpState.timer = null;
+  if (bpState.stream) {
+    bpState.stream.getTracks().forEach((t) => t.stop());
+    bpState.stream = null;
+  }
+  ["bpCamera", "verifyCamera"].forEach((id) => { const el = $(id); if (el) el.classList.add("hidden"); });
+  ["bpVideo", "verifyVideo"].forEach((id) => { const v = $(id); if (v) v.srcObject = null; });
+}
+
+function renderBpConfirm(upgrade) {
+  const ui = bpEls(upgrade);
+  const p = bpState.parsed;
+  if (!ui.confirm || !p) return;
+  ui.name.textContent = p.name;
+  ui.flight.textContent = p.flight || "—";
+  ui.airports.innerHTML = "";
+  p.airports.forEach((code) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "bp-chip";
+    b.textContent = code;
+    b.setAttribute("aria-pressed", String(code === bpState.airport));
+    b.addEventListener("click", () => {
+      bpState.airport = code;
+      renderBpConfirm(upgrade);
+    });
+    ui.airports.appendChild(b);
+  });
+  ui.confirm.classList.remove("hidden");
+}
+
+function handleDecodedText(text, upgrade) {
+  const parsed = parseBoardingPass(text);
+  if (!parsed) {
+    showBpError(upgrade, "Couldn't spot a boarding pass barcode in that image — try a clearer screenshot of the barcode or join with email below.");
+    return false;
+  }
+  stopBpCamera();
+  bpState.parsed = parsed;
+  bpState.airport = parsed.airports[0] || "";
+  bpState.upgrade = upgrade;
+  showBpError(upgrade, "");
+  renderBpConfirm(upgrade);
+  return true;
+}
+
+async function startBpCamera(upgrade) {
+  const ui = bpEls(upgrade);
+  showBpError(upgrade, "");
+  if (ui.confirm) ui.confirm.classList.add("hidden");
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showBpError(upgrade, "Camera isn't available here. Use Upload Screenshot or Photo instead.");
+    return;
+  }
+  try {
+    stopBpCamera();
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+    bpState.stream = stream;
+    bpState.scanning = true;
+    ui.video.srcObject = stream;
+    ui.video.setAttribute("playsinline", "true");
+    await ui.video.play().catch(() => {});
+    ui.camera.classList.remove("hidden");
+    const tick = async () => {
+      if (!bpState.scanning) return;
+      const v = ui.video;
+      if (v.videoWidth) {
+        const canvas = drawToCanvas(v, v.videoWidth, v.videoHeight);
+        const text = await decodeCanvas(canvas);
+        if (text && handleDecodedText(text, upgrade)) return;
+      }
+      bpState.timer = setTimeout(tick, 450);
+    };
+    bpState.timer = setTimeout(tick, 500);
+  } catch {
+    showBpError(upgrade, "Couldn't open the camera. Use Upload Screenshot or Photo instead.");
+  }
+}
+
+async function handlePassFile(file, upgrade) {
+  if (!file) return;
+  showBpError(upgrade, "");
+  try {
+    const text = await decodeImageFile(file);
+    if (!text || !handleDecodedText(text, upgrade)) {
+      if (!text) showBpError(upgrade, "Couldn't spot a boarding pass barcode in that image — try a clearer screenshot of the barcode or join with email below.");
+    }
+  } catch {
+    showBpError(upgrade, "Couldn't spot a boarding pass barcode in that image — try a clearer screenshot of the barcode or join with email below.");
+  }
+}
+
+function applySignedInSession(data) {
+  state.token = data.token;
+  state.user = data.user;
+  state.liveLayover = data.layover || null;
+  state.myLayovers = data.layovers || (data.layover ? [data.layover] : []);
+  try { localStorage.setItem(TOKEN_KEY, data.token); } catch {}
+  if (state.user && state.user.name) {
+    state.name = state.user.name;
+    if (els.nameInput) els.nameInput.value = state.user.name;
+  }
+  matchesLoadedFor = {};
+  state.landed = false;
+}
+
+async function joinWithBoardingPass(upgrade) {
+  const p = bpState.parsed;
+  if (!p || !bpState.airport) return;
+  const ui = bpEls(upgrade);
+  const gate = ui.gate ? ui.gate.value.trim() : "";
+  const today = new Date().toISOString().slice(0, 10);
+  let mode = "live";
+  if (!upgrade && p.flightDate && p.flightDate > today) mode = "upcoming";
+  if (upgrade) mode = "live";
+  if (ui.join) { ui.join.disabled = true; ui.join.textContent = "Joining…"; }
+  try {
+    const data = await api("/api/auth/boarding-pass", {
+      method: "POST",
+      body: JSON.stringify({
+        name: p.name,
+        airport: bpState.airport,
+        flightNumber: p.flight || undefined,
+        layoverDate: p.flightDate || undefined,
+        mode,
+        gate: gate || undefined,
+        deviceKey: getDeviceKey(),
+      }),
+    });
+    applySignedInSession(data);
+    state.airportQuery = bpState.airport;
+    if (els.airportInput) els.airportInput.value = bpState.airport;
+    if (p.flight) { state.flight = p.flight; if (els.flightInput) els.flightInput.value = p.flight; }
+    if (gate) { state.gate = gate; if (els.gateInput) els.gateInput.value = gate; }
+    state.mode = mode;
+    state.matchFilter = mode === "upcoming" ? "upcoming" : "live";
+    if (mode === "upcoming" && p.flightDate) state.travelDate = p.flightDate;
+    stopBpCamera();
+    closeVerifyModal();
+    await refreshMe();
+    state.activeTab = "matches";
+    render();
+  } catch (e) {
+    showBpError(upgrade, e.message || "Couldn't join right now. Please try again.");
+  } finally {
+    if (ui.join) {
+      ui.join.disabled = false;
+      ui.join.textContent = upgrade ? "Verify & Go Live" : "Join & See Who's Here";
+    }
+  }
+}
+
+function openVerifyModal() {
+  const m = $("verifyModal");
+  if (!m) return;
+  m.classList.remove("hidden");
+  showBpError(true, "");
+  const c = $("verifyConfirm");
+  if (c) c.classList.add("hidden");
+}
+
+function closeVerifyModal() {
+  stopBpCamera();
+  const m = $("verifyModal");
+  if (m) m.classList.add("hidden");
+}
+
+function updateVerifyButton() {
+  const btn = $("verifyPassBtn");
+  if (!btn) return;
+  const show = !!(state.user && !state.user.boardingPassVerified);
+  btn.classList.toggle("hidden", !show);
+}
+
+async function joinPlannedTrip(e) {
+  if (e) e.preventDefault();
+  const name = ($("planName").value || "").trim();
+  const airportRaw = ($("planAirport").value || "").trim();
+  const date = ($("planDate").value || "").trim();
+  const status = $("planStatus");
+  const airport = resolveAirport(airportRaw);
+  if (!name) { status.textContent = "Please enter your name."; return; }
+  if (!airport || airport.pending || !/^[A-Z]{3}$/.test(airport.code)) { status.textContent = "Please enter a 3-letter airport code, like IAD."; return; }
+  if (!date) { status.textContent = "Please choose your travel date."; return; }
+  status.textContent = "Joining…";
+  try {
+    const data = await api("/api/auth/quick-plan", {
+      method: "POST",
+      body: JSON.stringify({
+        name,
+        airport: airport.code,
+        layoverDate: date,
+        gate: undefined,
+        deviceKey: getDeviceKey(),
+      }),
+    });
+    applySignedInSession(data);
+    state.airportQuery = airport.code;
+    if (els.airportInput) els.airportInput.value = airport.code;
+    state.mode = "upcoming";
+    state.matchFilter = "upcoming";
+    state.travelDate = date;
+    if (els.travelDateInput) els.travelDateInput.value = date;
+    const win = $("planWindow") && $("planWindow").value;
+    if (win) { state.window = win; if (els.windowSelect) els.windowSelect.value = win; }
+    const flight = $("planFlight") && $("planFlight").value.trim();
+    if (flight) {
+      state.flight = flight;
+      if (els.flightInput) els.flightInput.value = flight;
+      try {
+        await api("/api/layovers", {
+          method: "POST",
+          body: JSON.stringify({ airport_code: airport.code, mode: "upcoming", travel_date: date, flight_number: flight, window_type: win || "medium" }),
+        });
+      } catch {}
+    } else if (win && win !== "medium") {
+      try {
+        await api("/api/layovers", {
+          method: "POST",
+          body: JSON.stringify({ airport_code: airport.code, mode: "upcoming", travel_date: date, window_type: win }),
+        });
+      } catch {}
+    }
+    await refreshMe();
+    state.activeTab = "matches";
+    try { sessionStorage.setItem(TAB_KEY, "matches"); } catch {}
+    render();
+  } catch (err) {
+    status.textContent = err.message || "Couldn't join right now. Please try again.";
+  }
+}
+
+function meetupPrompt(c) {
+  const airport = c.airport || (resolveAirport(state.airportQuery) || {}).code || "the airport";
+  const date = state.travelDate || (state.liveLayover && state.liveLayover.travel_date) || "";
+  const when = date ? " on " + (typeof formatTravelDate === "function" ? formatTravelDate(date) : date) : "";
+  return "Want to meet ahead of time? I'll be at " + airport + when + ". Could we pick a time and a café or gate area?";
+}
+
+function bindBoardingPassUi() {
+  const scan = $("scanPassBtn");
+  if (!scan) return;
+  scan.addEventListener("click", () => startBpCamera(false));
+  $("uploadPassBtn").addEventListener("click", () => $("passFileInput").click());
+  $("passFileInput").addEventListener("change", (e) => {
+    const f = e.target.files && e.target.files[0];
+    handlePassFile(f, false);
+    e.target.value = "";
+  });
+  $("stopScanBtn").addEventListener("click", stopBpCamera);
+  $("bpJoinBtn").addEventListener("click", () => joinWithBoardingPass(false));
+  $("bpConfirmCancel").addEventListener("click", () => {
+    bpState.parsed = null;
+    $("bpConfirm").classList.add("hidden");
+  });
+  $("planTripBtn").addEventListener("click", () => {
+    const form = $("planTripForm");
+    form.classList.toggle("hidden");
+    if (!form.classList.contains("hidden")) $("planName").focus();
+  });
+  $("planTripForm").addEventListener("submit", joinPlannedTrip);
+  $("emailFallbackBtn").addEventListener("click", () => {
+    const box = $("emailFallback");
+    const open = box.classList.toggle("hidden") === false;
+    $("emailFallbackBtn").setAttribute("aria-expanded", String(open));
+    if (open && els.emailInput) els.emailInput.focus();
+  });
+  const verifyBtn = $("verifyPassBtn");
+  if (verifyBtn) verifyBtn.addEventListener("click", openVerifyModal);
+  $("verifyCloseBtn").addEventListener("click", closeVerifyModal);
+  $("verifyScanBtn").addEventListener("click", () => startBpCamera(true));
+  $("verifyUploadBtn").addEventListener("click", () => $("verifyFileInput").click());
+  $("verifyFileInput").addEventListener("change", (e) => {
+    const f = e.target.files && e.target.files[0];
+    handlePassFile(f, true);
+    e.target.value = "";
+  });
+  $("verifyStopBtn").addEventListener("click", stopBpCamera);
+  $("verifyJoinBtn").addEventListener("click", () => joinWithBoardingPass(true));
+
+  const threadRoot = els.threadView;
+  if (threadRoot) {
+    threadRoot.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-suggest-meetup]");
+      if (!btn) return;
+      const key = btn.dataset.suggestMeetup;
+      const conv = buildConversations().find((c) => String(c.id) === String(key));
+      if (!conv) return;
+      const text = meetupPrompt(conv);
+      state.threadDrafts[key] = text;
+      const input = threadInputEl(key);
+      if (input) {
+        input.value = text;
+        input.focus();
+      } else {
+        renderHellos();
+      }
+    });
+  }
+}
+
+bindBoardingPassUi();

@@ -1329,3 +1329,30 @@ body.modal-open .msg-pops { visibility: hidden; }
   }
   body.signed-in .msg-pops .msg-pop { box-shadow: 0 4px 14px rgba(15, 23, 42, 0.10); }
 }
+
+/* Boarding pass join */
+.bp-big { width: 100%; min-height: 48px; margin-top: 10px; font-size: 1rem; }
+.bp-privacy { margin: 12px 0 0; font-size: 0.86rem; color: var(--success-text); }
+.bp-divider { display: flex; align-items: center; gap: 10px; margin: 18px 0 4px; color: var(--muted); font-size: 0.82rem; }
+.bp-divider::before, .bp-divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.bp-plan-note { margin: 8px 0 0; }
+.bp-email-toggle { display: block; margin: 16px auto 0; font-size: 0.86rem; }
+.bp-camera { margin-top: 12px; }
+.bp-camera video { width: 100%; max-height: 280px; background: #0f172a; border-radius: 12px; object-fit: cover; }
+.bp-error { color: #b42318; font-size: 0.9rem; margin: 10px 0 0; }
+.bp-confirm { margin-top: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--accent-soft); }
+.bp-confirm h3 { margin: 0 0 8px; }
+.bp-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 10px; }
+.bp-facts dt { font-size: 0.75rem; color: var(--muted); }
+.bp-facts dd { margin: 0; font-weight: 650; }
+.bp-airports { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+.bp-chip { min-height: 44px; min-width: 72px; border-radius: 999px; border: 1px solid var(--border); background: #fff; padding: 8px 16px; font-weight: 650; }
+.bp-chip[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.plan-trip-form { margin-top: 12px; }
+.bp-badge { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 650; vertical-align: middle; }
+.bp-badge.verified { background: var(--success-bg); color: var(--success-text); }
+.bp-badge.planned { background: var(--warn-bg); color: var(--warn-text); }
+.btn-verify-pass { min-height: 44px; border-radius: 999px; padding: 6px 10px; font-size: 0.78rem; white-space: nowrap; }
+.meet-suggest { display: flex; justify-content: flex-start; margin: 6px 0 8px; }
+.meet-suggest button { min-height: 40px; border-radius: 999px; border: 1px solid var(--border); background: #fff; padding: 6px 12px; font-size: 0.86rem; }
+body.signed-in .live-bar { flex-wrap: wrap; }
