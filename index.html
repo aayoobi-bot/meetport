@@ -54,7 +54,7 @@
   </script>
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=20261226o" />
+  <link rel="stylesheet" href="styles.css?v=20261226p" />
 </head>
 <body>
   <script>try{if(localStorage.getItem("meetport_session"))document.body.classList.add("signed-in","booting")}catch(e){}</script>
@@ -101,6 +101,10 @@
           <label for="joinName">Your name</label>
           <input id="joinName" type="text" maxlength="80" autocomplete="name" placeholder="Your name" />
         </div>
+        <div class="field join-airport-field">
+          <label for="planAirport">Airport</label>
+          <input id="planAirport" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="3-letter code or city, e.g., IAD" />
+        </div>
         <button type="button" class="btn btn-primary bp-big" id="scanPassBtn">Scan Boarding Pass</button>
         <button type="button" class="btn btn-secondary bp-big" id="uploadPassBtn">Upload Screenshot or Photo</button>
         <input type="file" id="passFileInput" accept="image/*" hidden />
@@ -129,15 +133,7 @@
           <p class="fine-print" id="bpJoinStatus" role="status"></p>
         </div>
 
-        <button type="button" class="btn btn-secondary bp-big bp-plan" id="planTripBtn">Plan an upcoming trip</button>
-
-        <form id="planTripForm" class="plan-trip-form hidden">
-          <div class="field">
-            <label for="planAirport">Airport</label>
-            <input id="planAirport" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="3-letter code or city, e.g., IAD" />
-          </div>
-          <p class="fine-print" id="planStatus" role="status"></p>
-        </form>
+        <p class="fine-print" id="planStatus" role="status"></p>
 
         <p class="bp-error hidden" id="ageError" role="alert"></p>
         <button type="button" class="btn btn-primary bp-big" id="bottomJoinBtn">Join</button>
@@ -438,6 +434,6 @@
 
   <div id="shareToast" class="share-toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=20261226o"></script>
+  <script src="app.js?v=20261226p"></script>
 </body>
 </html>

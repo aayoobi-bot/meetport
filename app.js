@@ -2780,12 +2780,17 @@ function renderBpConfirm(upgrade) {
 function handleDecodedText(text, upgrade) {
   const parsed = parseBoardingPass(text);
   if (!parsed) {
-    showBpError(upgrade, "Couldn't spot a boarding pass barcode in that image — try a clearer screenshot of the barcode or or plan an upcoming trip.");
+    showBpError(upgrade, "Couldn't spot a boarding pass barcode in that image — try a clearer screenshot of the barcode or enter your name and airport.");
     return false;
   }
   stopBpCamera();
   bpState.parsed = parsed;
   bpState.airport = parsed.airports[0] || "";
+  if (!upgrade) {
+    const typed = document.getElementById("planAirport");
+    const resolved = typed && typed.value.trim() ? resolveAirport(typed.value) : null;
+    if (resolved && resolved.code && parsed.airports.includes(resolved.code)) bpState.airport = resolved.code;
+  }
   bpState.upgrade = upgrade;
   showBpError(upgrade, "");
   renderBpConfirm(upgrade);
@@ -2831,10 +2836,10 @@ async function handlePassFile(file, upgrade) {
   try {
     const text = await decodeImageFile(file);
     if (!text || !handleDecodedText(text, upgrade)) {
-      if (!text) showBpError(upgrade, "Couldn't spot a boarding pass barcode in that image — try a clearer screenshot of the barcode or or plan an upcoming trip.");
+      if (!text) showBpError(upgrade, "Couldn't spot a boarding pass barcode in that image — try a clearer screenshot of the barcode or enter your name and airport.");
     }
   } catch {
-    showBpError(upgrade, "Couldn't spot a boarding pass barcode in that image — try a clearer screenshot of the barcode or or plan an upcoming trip.");
+    showBpError(upgrade, "Couldn't spot a boarding pass barcode in that image — try a clearer screenshot of the barcode or enter your name and airport.");
   }
 }
 
@@ -2980,12 +2985,6 @@ function bindBoardingPassUi() {
     bpState.parsed = null;
     $("bpConfirm").classList.add("hidden");
   });
-  $("planTripBtn").addEventListener("click", () => {
-    const form = $("planTripForm");
-    form.classList.toggle("hidden");
-    if (!form.classList.contains("hidden")) $("joinName").focus();
-  });
-  $("planTripForm").addEventListener("submit", (e) => { e.preventDefault(); bottomJoin(); });
   if ($("emailFallbackBtn")) $("emailFallbackBtn").addEventListener("click", () => {
     const box = $("emailFallback");
     const open = box.classList.toggle("hidden") === false;
