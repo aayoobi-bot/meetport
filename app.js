@@ -2919,7 +2919,7 @@ async function joinPlannedTrip(e) {
   const airport = resolveAirport(airportRaw);
   if (!name) { status.textContent = "Please enter your name."; return; }
   if (!airport || airport.pending || !/^[A-Z]{3}$/.test(airport.code)) { status.textContent = "Please enter a 3-letter airport code, like IAD."; return; }
-  if (!requireAge()) { status.textContent = "Please confirm you are at least 18 years old."; return; }
+  if (!requireAge()) { status.textContent = ""; return; }
   status.textContent = "Joining…";
   try {
     const data = await api("/api/auth/quick-plan", {
