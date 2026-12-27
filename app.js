@@ -722,9 +722,9 @@ function updateMatchesSub(airport) {
       els.matchesSub.textContent = sameN + (sameN === 1 ? " traveler is" : " travelers are") + " planning to be at " + airport.code + " on " + dateLabel +
         (otherN ? ", plus " + otherN + " on other upcoming dates." : ". Say hello ahead of time.");
     } else if (otherN > 0) {
-      els.matchesSub.textContent = "No travelers yet for " + dateLabel + " at " + airport.code + ". Here are " + otherN + " planning other upcoming dates, plus example profiles.";
+      els.matchesSub.textContent = "No travelers yet for " + dateLabel + " at " + airport.code + ". Here are " + otherN + " planning other upcoming dates.";
     } else {
-      els.matchesSub.textContent = "Be the first to plan ahead at " + airport.code + " for " + dateLabel + ". Example profiles are shown below.";
+      els.matchesSub.textContent = "Be the first to plan ahead at " + airport.code + " for " + dateLabel + ".";
     }
   } else if (state.matchFilter === "all") {
     const upN = list.filter((t) => t.mode === "upcoming").length;
@@ -1401,6 +1401,10 @@ async function loadMatches(code) {
 }
 
 async function signInWithEmail() {
+  if (!state.user && !requireAge()) {
+    setSigninStatus("Please confirm you are at least 18 years old.", true);
+    return;
+  }
   const email = els.emailInput.value.trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
     setSigninStatus("Please enter a valid email address.", true);
@@ -1415,6 +1419,7 @@ async function signInWithEmail() {
       method: "POST",
       body: JSON.stringify({
         email,
+        ageConfirmed: true,
         name: state.name.trim() || undefined,
         headline: state.headline.trim() || undefined,
         interests: state.interests,
@@ -2467,6 +2472,19 @@ applyLayout = function () {
 // ---------------------------------------------------------------------------
 const DEVICE_KEY = "meetport_device_key";
 
+
+function requireAge() {
+  const box = document.getElementById("ageConfirm");
+  const err = document.getElementById("ageError");
+  const ok = !!(box && box.checked);
+  if (err) {
+    err.textContent = ok ? "" : "Please confirm you are at least 18 years old.";
+    err.classList.toggle("hidden", ok);
+  }
+  if (!ok && box) box.focus();
+  return ok;
+}
+
 function getDeviceKey() {
   try {
     let k = localStorage.getItem(DEVICE_KEY);
@@ -2824,6 +2842,7 @@ function applySignedInSession(data) {
 }
 
 async function joinWithBoardingPass(upgrade) {
+  if (!upgrade && !requireAge()) return;
   const p = bpState.parsed;
   if (!p || !bpState.airport) return;
   const ui = bpEls(upgrade);
@@ -2844,6 +2863,7 @@ async function joinWithBoardingPass(upgrade) {
         mode,
         gate: gate || undefined,
         deviceKey: getDeviceKey(),
+        ageConfirmed: true,
       }),
     });
     applySignedInSession(data);
@@ -2895,12 +2915,11 @@ async function joinPlannedTrip(e) {
   if (e) e.preventDefault();
   const name = ($("planName").value || "").trim();
   const airportRaw = ($("planAirport").value || "").trim();
-  const date = ($("planDate").value || "").trim();
   const status = $("planStatus");
   const airport = resolveAirport(airportRaw);
   if (!name) { status.textContent = "Please enter your name."; return; }
   if (!airport || airport.pending || !/^[A-Z]{3}$/.test(airport.code)) { status.textContent = "Please enter a 3-letter airport code, like IAD."; return; }
-  if (!date) { status.textContent = "Please choose your travel date."; return; }
+  if (!requireAge()) { status.textContent = "Please confirm you are at least 18 years old."; return; }
   status.textContent = "Joining…";
   try {
     const data = await api("/api/auth/quick-plan", {
@@ -2908,7 +2927,7 @@ async function joinPlannedTrip(e) {
       body: JSON.stringify({
         name,
         airport: airport.code,
-        layoverDate: date,
+        ageConfirmed: true,
         gate: undefined,
         deviceKey: getDeviceKey(),
       }),
@@ -2918,28 +2937,6 @@ async function joinPlannedTrip(e) {
     if (els.airportInput) els.airportInput.value = airport.code;
     state.mode = "upcoming";
     state.matchFilter = "upcoming";
-    state.travelDate = date;
-    if (els.travelDateInput) els.travelDateInput.value = date;
-    const win = $("planWindow") && $("planWindow").value;
-    if (win) { state.window = win; if (els.windowSelect) els.windowSelect.value = win; }
-    const flight = $("planFlight") && $("planFlight").value.trim();
-    if (flight) {
-      state.flight = flight;
-      if (els.flightInput) els.flightInput.value = flight;
-      try {
-        await api("/api/layovers", {
-          method: "POST",
-          body: JSON.stringify({ airport_code: airport.code, mode: "upcoming", travel_date: date, flight_number: flight, window_type: win || "medium" }),
-        });
-      } catch {}
-    } else if (win && win !== "medium") {
-      try {
-        await api("/api/layovers", {
-          method: "POST",
-          body: JSON.stringify({ airport_code: airport.code, mode: "upcoming", travel_date: date, window_type: win }),
-        });
-      } catch {}
-    }
     await refreshMe();
     state.activeTab = "matches";
     try { sessionStorage.setItem(TAB_KEY, "matches"); } catch {}

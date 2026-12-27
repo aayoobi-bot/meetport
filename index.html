@@ -54,7 +54,7 @@
   </script>
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=20261226j" />
+  <link rel="stylesheet" href="styles.css?v=20261226k" />
 </head>
 <body>
   <script>try{if(localStorage.getItem("meetport_session"))document.body.classList.add("signed-in","booting")}catch(e){}</script>
@@ -134,13 +134,15 @@
             <label for="planAirport">Airport</label>
             <input id="planAirport" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="3-letter code or city, e.g., IAD" />
           </div>
-          <div class="field">
-            <label for="planDate">Travel Date</label>
-            <input id="planDate" type="date" />
-          </div>
           <button type="submit" class="btn btn-primary bp-big" id="planJoinBtn">Join &amp; Plan Ahead</button>
           <p class="fine-print" id="planStatus" role="status"></p>
         </form>
+
+        <label class="age-check" for="ageConfirm">
+          <input type="checkbox" id="ageConfirm" />
+          <span>I confirm I am at least 18 years old</span>
+        </label>
+        <p class="bp-error hidden" id="ageError" role="alert"></p>
 
         <button type="button" class="link-btn bp-email-toggle" id="emailFallbackBtn" aria-expanded="false">Returning with email? Sign in</button>
         <div id="emailFallback" class="hidden"><div id="joinSlot"></div></div>
@@ -379,6 +381,7 @@
       <h2 id="safetyModalTitle">Safety &amp; Liability Notice</h2>
       <div id="safetyModalBody">
         <ul class="safety-list">
+          <li><strong>MeetPort is for travelers aged 18 and older.</strong></li>
           <li><strong>Public, post-security areas only.</strong> All meetups happen strictly in public, post-security airport areas such as gates, cafés, and lounges.</li>
           <li><strong>MeetPort is not responsible</strong> for in-person interactions or their outcomes.</li>
           <li><strong>Follow the host airport’s rules.</strong> Abide by all laws, security rules, and regulations of the host airport and the local jurisdiction.</li>
@@ -427,6 +430,6 @@
 
   <div id="shareToast" class="share-toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=20261226j"></script>
+  <script src="app.js?v=20261226k"></script>
 </body>
 </html>
