@@ -1358,3 +1358,29 @@ body.modal-open .msg-pops { visibility: hidden; }
 body.signed-in .live-bar { flex-wrap: wrap; }
 .age-check { display: flex; align-items: center; gap: 10px; margin: 16px 0 0; min-height: 44px; font-size: 0.95rem; cursor: pointer; }
 .age-check input { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
+
+/* Top bar uses its width (2026-12-26l) */
+.topbar-links { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.topbar-how {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 36px; padding: 6px 12px; border-radius: 999px;
+  border: 1px solid var(--border); background: #fff; color: var(--text);
+  font-size: 0.84rem; font-weight: 650; text-decoration: none; white-space: nowrap;
+}
+body:not(.signed-in) .brand-logo { height: 40px; }
+.join-name-field { margin: 4px 0 6px; }
+.bp-name-input {
+  width: 100%; min-height: 40px; border: 1px solid var(--border); border-radius: 10px;
+  padding: 6px 8px; font: inherit; font-weight: 650; background: #fff;
+}
+body.signed-in .topbar-links { display: none; }
+body.signed-in .topbar-inner { justify-content: space-between; }
+body.signed-in .live-bar { margin-left: auto; justify-content: flex-end; flex: 1; }
+@media (max-width: 600px) {
+  body:not(.signed-in) .brand-logo { height: 34px; }
+  .topbar-how { min-height: 34px; padding: 4px 10px; font-size: 0.78rem; }
+}
+@media (max-width: 420px) {
+  body.signed-in .live-bar { gap: 6px; }
+  body.signed-in .btn-verify-pass { flex: 1 1 auto; }
+}

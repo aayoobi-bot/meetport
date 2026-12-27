@@ -647,7 +647,7 @@ function render() {
           (m.flight ? " · " + escapeHtml(m.flight) : "") + (m.live ? "" : " · ~" + m.walk + " min walk") + "</span>" +
         "<span>" + (m.live && m.mode === "upcoming"
           ? "Planning to be at <strong>" + escapeHtml(airport.code) + "</strong> on <strong>" + escapeHtml(formatTravelDate(m.travelDate)) + "</strong>"
-          : "<strong>" + m.overlap + " min</strong> layover overlap") + (m.live ? " · Signed in with email" : " · " + escapeHtml(m.verified) + " verified") + "</span>" +
+          : "<strong>" + m.overlap + " min</strong> layover overlap") + (m.live ? (m.boardingPassVerified ? " · Boarding pass verified" : m.plannedTrip ? " · Planned trip" : " · Signed in with email") : " · " + escapeHtml(m.verified) + " verified") + "</span>" +
       "</div>" +
       (m.linkedinUrl
         ? '<a class="match-linkedin" href="' + escapeHtml(m.linkedinUrl) + '" target="_blank" rel="noopener noreferrer"><span class="li-icon" aria-hidden="true">in</span>View LinkedIn profile</a>'
@@ -2473,6 +2473,12 @@ applyLayout = function () {
 const DEVICE_KEY = "meetport_device_key";
 
 
+
+function preferredJoinName() {
+  const el = document.getElementById("joinName");
+  return el ? el.value.trim().slice(0, 80) : "";
+}
+
 function requireAge() {
   const box = document.getElementById("ageConfirm");
   const err = document.getElementById("ageError");
@@ -2748,7 +2754,8 @@ function renderBpConfirm(upgrade) {
   const ui = bpEls(upgrade);
   const p = bpState.parsed;
   if (!ui.confirm || !p) return;
-  ui.name.textContent = p.name;
+  if ("value" in ui.name && ui.name.tagName === "INPUT") ui.name.value = preferredJoinName() || p.name;
+  else ui.name.textContent = p.name;
   ui.flight.textContent = p.flight || "—";
   ui.airports.innerHTML = "";
   p.airports.forEach((code) => {
@@ -2856,7 +2863,7 @@ async function joinWithBoardingPass(upgrade) {
     const data = await api("/api/auth/boarding-pass", {
       method: "POST",
       body: JSON.stringify({
-        name: p.name,
+        name: (upgrade ? p.name : (($("bpName") && $("bpName").value.trim()) || preferredJoinName() || p.name)),
         airport: bpState.airport,
         flightNumber: p.flight || undefined,
         layoverDate: p.flightDate || undefined,
@@ -2913,11 +2920,11 @@ function updateVerifyButton() {
 
 async function joinPlannedTrip(e) {
   if (e) e.preventDefault();
-  const name = ($("planName").value || "").trim();
+  const name = preferredJoinName();
   const airportRaw = ($("planAirport").value || "").trim();
   const status = $("planStatus");
   const airport = resolveAirport(airportRaw);
-  if (!name) { status.textContent = "Please enter your name."; return; }
+  if (!name) { status.textContent = "Please enter your name."; const n = $("joinName"); if (n) n.focus(); return; }
   if (!airport || airport.pending || !/^[A-Z]{3}$/.test(airport.code)) { status.textContent = "Please enter a 3-letter airport code, like IAD."; return; }
   if (!requireAge()) { status.textContent = ""; return; }
   status.textContent = "Joining…";
@@ -2972,7 +2979,7 @@ function bindBoardingPassUi() {
   $("planTripBtn").addEventListener("click", () => {
     const form = $("planTripForm");
     form.classList.toggle("hidden");
-    if (!form.classList.contains("hidden")) $("planName").focus();
+    if (!form.classList.contains("hidden")) $("joinName").focus();
   });
   $("planTripForm").addEventListener("submit", joinPlannedTrip);
   $("emailFallbackBtn").addEventListener("click", () => {
@@ -3016,3 +3023,12 @@ function bindBoardingPassUi() {
 }
 
 bindBoardingPassUi();
+const howLink = document.querySelector(".topbar-how");
+if (howLink) howLink.addEventListener("click", (e) => {
+  const how = document.getElementById("howSection");
+  if (!how) return;
+  e.preventDefault();
+  if (document.body.classList.contains("signed-in")) document.body.classList.add("show-how");
+  how.scrollIntoView({ behavior: "smooth", block: "start" });
+});
+
