@@ -54,7 +54,7 @@
   </script>
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=20261226h" />
+  <link rel="stylesheet" href="styles.css?v=20261226i" />
 </head>
 <body>
   <script>try{if(localStorage.getItem("meetport_session"))document.body.classList.add("signed-in","booting")}catch(e){}</script>
@@ -157,17 +157,18 @@
       </div>
 
       <div class="field field-airport">
-        <label for="airportInput">Airport — Any Airport Worldwide</label>
+        <label for="airportInput">Airport</label>
         <input id="airportInput" type="text" list="airportList" autocomplete="off" spellcheck="false"
                placeholder="Search any airport — e.g., IST, Tokyo, GRU, Nairobi" />
         <datalist id="airportList"></datalist>
+        <p class="fine-print field-hint">Any airport worldwide — type the 3-letter code (e.g., IAD, LHR, DXB) or a city.</p>
       </div>
 
       <div class="hub-pills" id="hubPills" aria-label="Popular airports"></div>
 
       <div class="form-grid form-grid-two gate-grid">
         <div class="field">
-          <label for="gateInput">Gate</label>
+          <label for="gateInput">Gate <span class="opt-tag">(optional)</span></label>
           <input id="gateInput" type="text" placeholder="e.g., B42" autocomplete="off" />
         </div>
         <div class="field">
@@ -343,6 +344,6 @@
 
   <div id="shareToast" class="share-toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=20261226h"></script>
+  <script src="app.js?v=20261226i"></script>
 </body>
 </html>

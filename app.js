@@ -607,6 +607,17 @@ function render() {
   }
   const matches = getCombinedMatches(airport);
   els.matchesGrid.innerHTML = "";
+  if (!matches.length) {
+    const code = escapeHtml(airport.code);
+    const empty = document.createElement("div");
+    empty.className = "empty-state people-empty";
+    empty.innerHTML =
+      "<p><strong>No travelers here yet at " + code + "</strong></p>" +
+      "<p>You're early! Invite someone you're traveling with, or check back soon — new travelers appear here automatically.</p>" +
+      '<button type="button" class="btn btn-primary people-share-btn">&#8599; Share My Layover</button>';
+    empty.querySelector(".people-share-btn").onclick = () => { if (els.shareLayoverBtn && !els.shareLayoverBtn.classList.contains("hidden")) els.shareLayoverBtn.click(); };
+    els.matchesGrid.appendChild(empty);
+  }
 
   matches.forEach((m) => {
     const sent = state.sentIds.has(m.id);
@@ -637,8 +648,8 @@ function render() {
         : "") +
       '<div class="match-tags">' + tags + "</div>" +
       '<div class="match-actions">' +
-        '<button type="button" class="btn ' + (sent ? "btn-done" : "btn-primary") + ' suggest-btn">' +
-          (sent ? "✓ Hello Sent" : "Say Hello &amp; Meet") +
+        '<button type="button" class="btn ' + (sent && m.live ? "btn-secondary open-chat-btn" : sent ? "btn-done" : "btn-primary") + ' suggest-btn">' +
+          (sent && m.live ? "Open chat" : sent ? "✓ Hello Sent" : "Say Hello &amp; Meet") +
         "</button>" +
         (sent ? '<div class="sent-note">' + (m.live ? "Hello sent to " : "Suggestion saved for ") + escapeHtml((m.name || "traveler").split(" ")[0]) + " · public post-security area only</div>" : "") +
         '<button type="button" class="link-btn ice-toggle" aria-expanded="' + open + '">' + (open ? "Hide Icebreaker" : "Show Icebreaker") + "</button>" +
@@ -649,6 +660,12 @@ function render() {
       "</div>";
 
     card.querySelector(".suggest-btn").onclick = () => {
+      if (m.live && sent) {
+        state.openThread = String(m.userId);
+        setTab("messages", true);
+        render();
+        return;
+      }
       if (m.live) {
         if (!sent && !requireSafety(() => sendHello(m, airport))) return;
         if (!sent) sendHello(m, airport);
@@ -706,6 +723,8 @@ function updateMatchesSub(airport) {
   } else if (state.matchFilter === "all") {
     const upN = list.filter((t) => t.mode === "upcoming").length;
     els.matchesSub.textContent = liveN + " live now and " + upN + " upcoming at " + airport.code + ".";
+  } else if (liveN === 0 && state.matchFilter !== "all") {
+    els.matchesSub.textContent = "No one else is live at " + airport.code + " yet.";
   } else if (liveN > 0) {
     els.matchesSub.textContent = liveN + (liveN === 1 ? " live traveler is" : " live travelers are") + " at " + airport.code + " right now, matched with you by shared interests.";
   } else {
@@ -808,6 +827,7 @@ els.phoneBtn.addEventListener("click", () => { state.phone = !state.phone; rende
 const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition || null;
 const VOICE_MAX_SECONDS = 60;
 const VOICE_MAX_BASE64 = 600 * 1024;
+const ICON_KEYBOARD = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 6.5A1.5 1.5 0 0 1 4.5 5h15A1.5 1.5 0 0 1 21 6.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 14.5v-8zM5 7v7h14V7H5zm1.5 1.2h1.6v1.6H6.5V8.2zm3 0h1.6v1.6H9.5V8.2zm3 0h1.6v1.6h-1.6V8.2zm3 0h1.6v1.6h-1.6V8.2zM6.5 11h1.6v1.6H6.5V11zm3 0h5v1.6h-5V11zm6 0h1.6v1.6h-1.6V11z"/></svg>';
 const ICON_MIC = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>';
 const ICON_WAVE = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4 10h2v4H4v-4zm3.5-3h2v10h-2V7zM11 4h2v16h-2V4zm3.5 3h2v10h-2V7zM18 10h2v4h-2v-4z"/></svg>';
 
@@ -1070,12 +1090,12 @@ function composeBarHtml(key, first, draft) {
   const normal =
     '<div class="chat-compose-normal' + (recording ? " hidden" : "") + '">' +
       (SpeechRecognitionCtor
-        ? '<button type="button" class="chat-icon-btn chat-dictate' + (listening ? " is-listening" : "") + '" data-dictate="' + escapeHtml(key) + '" aria-label="Voice type" title="Voice type" aria-pressed="' + String(listening) + '">' + ICON_WAVE + "</button>"
+        ? '<button type="button" class="chat-icon-btn chat-dictate' + (listening ? " is-listening" : "") + '" data-dictate="' + escapeHtml(key) + '" aria-label="Voice type" title="Voice type" aria-pressed="' + String(listening) + '">' + ICON_KEYBOARD + '<span class="chat-icon-caption">Dictate</span></button>'
         : "") +
       '<label class="sr-only" for="thread-' + escapeHtml(key) + '">Message ' + escapeHtml(first) + "</label>" +
       '<input type="text" id="thread-' + escapeHtml(key) + '" class="chat-reply-input" data-thread-input="' + escapeHtml(key) + '" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="' + (listening ? "Listening..." : "Type a message...") + '" value="' + escapeHtml(draft) + '" />' +
       (canRecordVoice()
-        ? '<button type="button" class="chat-icon-btn chat-record" data-record="' + escapeHtml(key) + '" aria-label="Record voice message" title="Record voice message">' + ICON_MIC + "</button>"
+        ? '<button type="button" class="chat-icon-btn chat-record" data-record="' + escapeHtml(key) + '" aria-label="Record voice message" title="Record voice message">' + ICON_MIC + '<span class="chat-icon-caption">Voice</span></button>'
         : "") +
       '<button type="submit" class="btn btn-primary chat-reply-send">Send</button>' +
     "</div>";
@@ -1175,8 +1195,9 @@ function renderMessagePops() {
   if (!host) return;
   if (!state.user) messagePops.clear();
   [...messagePops.keys()].forEach((sid) => { if (threadIsOpen(sid)) clearPopsForSender(sid); });
+  const readingThread = !!state.openThread && state.activeTab === "messages";
   const cards = [...messagePops.values()].sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, POPUP_MAX);
-  const sig = cards.map((c) => c.senderId + ":" + c.ids.length + ":" + c.snippet).join("|");
+  const sig = (readingThread ? "thread|" : "") + cards.map((c) => c.senderId + ":" + c.ids.length + ":" + c.snippet).join("|");
   if (host.dataset.sig === sig) return;
   host.dataset.sig = sig;
   host.innerHTML = cards.map((c) => {
@@ -1193,7 +1214,8 @@ function renderMessagePops() {
       '<button type="button" class="msg-pop-close" data-pop-close="' + escapeHtml(c.senderId) + '" aria-label="Dismiss message from ' + escapeHtml(c.name) + '">&times;</button>' +
     "</div>";
   }).join("");
-  host.classList.toggle("hidden", cards.length === 0);
+  host.classList.toggle("hidden", cards.length === 0 || readingThread);
+  document.body.classList.toggle("has-pops", cards.length > 0 && !readingThread);
 }
 if (els.messagePops) {
   els.messagePops.addEventListener("click", (e) => {
@@ -1335,15 +1357,8 @@ function getCombinedMatches(airport) {
       return sa - sb || String(a.travel_date).localeCompare(String(b.travel_date));
     });
   }
-  const live = real.slice(0, 3).map(liveToMatch);
-  if (live.length >= 3) return live;
-  const samples = getRankedMatches(airport)
-    .concat(TRAVELERS.map((t) => ({ ...t, shared: [], displayGate: nearbyGate(state.gate, t.gateOffset), flight: t.flight, walk: 4, overlap: 60, score: 60 })))
-    .filter((t, i, arr) => arr.findIndex((x) => x.id === t.id) === i)
-    .slice(0, 3 - live.length)
-    .map((t) => ({ ...t, role: t.role, org: t.org }));
-  // Sample cards expect "role · org"; live cards have no org.
-  return live.concat(samples);
+  // Only real travelers are shown; no example profiles mixed in.
+  return real.slice(0, 3).map(liveToMatch);
 }
 
 let matchesTimer = null;

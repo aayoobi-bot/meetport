@@ -1272,3 +1272,60 @@ body.modal-open .msg-pops { visibility: hidden; }
   .msg-pops { top: calc(64px + env(safe-area-inset-top)); left: 10px; right: 10px; }
   .msg-pop { width: 100%; }
 }
+
+/* ==========================================================================
+   Traveler-friendly polish (2026-12-26i)
+   ========================================================================== */
+.field-hint { margin: 6px 2px 0; }
+.opt-tag { color: var(--muted); font-weight: 500; }
+
+/* Comfortable thumb targets (44px) */
+.btn { min-height: 44px; }
+.hub-pill, .chip, .filter-pill { min-height: 44px; padding-top: 9px; padding-bottom: 9px; }
+.thread-back { width: 44px; height: 44px; }
+.setup-close { width: 44px; height: 44px; }
+.live-pill, .live-bar .btn-share, .live-edit { min-height: 44px; }
+.msg-pop-close { min-width: 44px; min-height: 44px; }
+.match-linkedin { min-height: 44px; padding: 6px 0; }
+.ice-toggle { min-height: 44px; padding: 8px 4px; }
+.hellos-refresh { min-height: 44px; }
+.chat-reply-send { min-height: 46px; }
+.people-empty { text-align: center; padding: 22px 16px; }
+.people-empty p { margin: 0 0 8px; }
+.people-share-btn { margin-top: 8px; }
+
+/* Compose bar: icon + short label so Dictate and Voice are unmistakable */
+.chat-icon-btn {
+  width: auto; min-width: 50px; height: 46px; border-radius: 14px;
+  flex-direction: column; gap: 1px; padding: 4px 6px 3px;
+}
+.chat-icon-btn svg { width: 19px; height: 19px; }
+.chat-icon-caption { font-size: 0.62rem; font-weight: 700; line-height: 1; letter-spacing: 0.01em; }
+.chat-recording .rec-cancel { flex-direction: row; }
+@media (max-width: 420px) {
+  .chat-compose-normal { gap: 5px; }
+  .chat-icon-btn { min-width: 48px; padding-left: 4px; padding-right: 4px; }
+  .chat-reply-send { padding: 10px 12px; }
+}
+
+/* Setup pop-up: keep Save & Go Live pinned to the bottom of the pop-up, always reachable */
+.setup-modal .golive-row {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 4;
+  width: 100%; max-width: 640px; margin: 0 auto;
+  background: #fff; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border); box-shadow: 0 -6px 18px rgba(15, 23, 42, 0.06);
+}
+.setup-modal .golive-row .btn { flex: 1 1 auto; }
+.setup-modal .profile-card { padding-bottom: 118px; }
+@media (min-width: 680px) {
+  .setup-modal .golive-row { border-radius: 0 0 20px 20px; }
+}
+
+/* Mobile: unread pop-ups sit in the page flow under the top bar, never over tabs, headers, or the reply bar */
+@media (max-width: 767px) {
+  body.signed-in .msg-pops {
+    position: static; z-index: auto;
+    padding: 10px 12px 0; gap: 8px;
+  }
+  body.signed-in .msg-pops .msg-pop { box-shadow: 0 4px 14px rgba(15, 23, 42, 0.10); }
+}
