@@ -712,7 +712,7 @@ function render() {
     empty.innerHTML =
       "<p><strong>No travelers here yet at " + code + "</strong></p>" +
       "<p>You're early! Invite someone you're traveling with, or check back soon — new travelers appear here automatically.</p>" +
-      '<button type="button" class="btn btn-primary people-concierge-btn">Ask Concierge</button>';
+      '<button type="button" class="btn btn-primary people-concierge-btn">Ask MeetPort AI</button>';
     els.matchesGrid.appendChild(empty);
   }
 
@@ -3977,7 +3977,7 @@ function safetyShieldHtml(userId, name) {
       if (res.ok && data && typeof data.reply === "string" && data.reply.trim()) reply = data.reply.trim();
       else if (data && data.error) reply = data.error;
     } catch {}
-    if (!reply) reply = "Sorry, I couldn't reach the Concierge just now. Please try again in a moment.";
+    if (!reply) reply = "Sorry, I couldn't reach MeetPort AI just now. Please try again in a moment.";
     pending.remove();
     addMsg("bot", reply);
     history.push({ role: "user", content: message });
