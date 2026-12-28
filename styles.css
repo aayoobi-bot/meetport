@@ -3208,17 +3208,6 @@ body.signed-in .topbar .live-bar { margin-left: auto; }
   body.signed-in .topbar .menu-btn { width: 38px; height: 38px; margin-right: 6px; }
 }
 
-/* Our Store — Coming Soon */
-.store-card { text-align: center; padding-top: 48px; padding-bottom: 44px; }
-.store-section h1 { margin-bottom: 10px; }
-.store-soon {
-  display: inline-block; margin: 0 0 18px !important;
-  padding: 6px 16px; border-radius: 999px;
-  background: #fff7e8; border: 1px solid #f1cf8a; color: #7a4b00 !important;
-  font-size: 0.86rem !important; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
-}
-.store-section p { max-width: 520px; margin-left: auto; margin-right: auto; }
-
 /* Signed-in phones: make room for the top-left menu button so the logo and layover pills never collide. */
 @media (max-width: 520px) {
   body.signed-in .topbar .menu-btn { width: 38px; height: 38px; margin-right: 6px; }
