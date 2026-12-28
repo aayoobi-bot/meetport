@@ -3918,7 +3918,7 @@ function safetyShieldHtml(userId, name) {
       html += '<p class="shield-guidance">MeetPort is for adults 18 and over. Meet only in public areas past security, keep an eye on your boarding time, and never share payment or personal details.</p>' +
         '<p class="shield-guidance">' + (signedIn
           ? "When travelers appear on your board, you can report or block anyone from here or from the shield on their card."
-          : "Join MeetPort to report or block a traveler. If you ever feel unsafe, contact airport security or local emergency services.") + '</p>';
+          : "Once you join MeetPort, one-tap local emergency and airport security numbers — along with Report and Block tools — are right there on the next screen. If you ever feel unsafe, contact airport security or local emergency services.") + '</p>';
     }
     html += SHIELD_LINKS +
       '<p class="shield-status" role="status"></p>' +
