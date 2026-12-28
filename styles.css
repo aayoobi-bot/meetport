@@ -2867,3 +2867,19 @@ body:not(.signed-in) .topbar-how:hover { background: #d7f0e1; }
 }
 .setup-modal .optional-details summary { color: var(--accent); }
 
+
+/* Edit pop-up: subtitle sits below the single header row and spans the full width (2026-12-28) */
+.setup-head { margin-bottom: 8px; }
+.setup-modal .setup-sub {
+  margin: 0 2px 14px;
+  font-size: 0.88rem;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+@media (max-width: 480px) {
+  .setup-head { margin-bottom: 8px; }
+  .setup-modal .setup-sub { font-size: 0.8rem; margin-bottom: 12px; }
+}
+@media (max-width: 340px) {
+  .setup-modal .setup-sub { font-size: 0.76rem; }
+}
