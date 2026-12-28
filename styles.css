@@ -3842,3 +3842,24 @@ body .bp-error {
     box-shadow: 0 0 0 4px rgba(229, 50, 45, 0.25);
   }
 }
+
+/* MeetPort AI panel: slim control bar without a visible title (2026-12-28q) */
+#conciergePanel .concierge-head {
+  justify-content: space-between;
+  padding: 6px 8px 6px 12px;
+}
+#conciergePanel #conciergeTitle.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+#conciergePanel #conciergeSpeakToggle { height: 30px; padding: 0 11px; }
+#conciergePanel #conciergeSpeakToggle .concierge-speak-text { display: inline; }
+#conciergePanel #conciergeClose { width: 32px; height: 32px; margin-left: auto; }
