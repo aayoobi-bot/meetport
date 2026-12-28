@@ -2097,3 +2097,32 @@ body::before {
   background-position: center;
   background-size: auto, min(78%, 420px) auto;
 }
+
+
+.availability-hint {
+  flex: 1 1 100%;
+  margin: 8px 0 0;
+  text-align: right;
+  color: #5b6472;
+  font-size: 0.8rem;
+  opacity: 1;
+  transition: opacity 0.6s ease;
+}
+.availability-hint.hidden { display: none; }
+.availability-hint.is-fading { opacity: 0; }
+@media (max-width: 720px) {
+  .availability-hint { text-align: center; }
+}
+@keyframes availability-double-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(11, 92, 173, 0); }
+  25% { box-shadow: 0 0 0 7px rgba(11, 92, 173, 0.18); }
+  50% { box-shadow: 0 0 0 0 rgba(11, 92, 173, 0); }
+  75% { box-shadow: 0 0 0 7px rgba(11, 92, 173, 0.18); }
+}
+.availability-toggle.is-hinting {
+  animation: availability-double-pulse 1.6s ease-in-out 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .availability-toggle.is-hinting { animation: none; }
+  .availability-hint { transition: none; }
+}

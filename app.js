@@ -246,6 +246,7 @@ const els = {
   otherInterestStatus: $("otherInterestStatus"),
   matchesHeading: $("matchesHeading"),
   availabilityToggle: $("availabilityToggle"),
+  availabilityHint: $("availabilityHint"),
   matchesSub: $("matchesSub"),
   matchesEmpty: $("matchesEmpty"),
   matchesGrid: $("matchesGrid"),
@@ -479,6 +480,39 @@ function currentAvailability() {
   return state.availability === "busy" ? "busy" : "available";
 }
 
+
+const AVAIL_HINT_KEY = "meetport_avail_hint_seen";
+let availHintStarted = false;
+let availHintTimer = null;
+function dismissAvailabilityHint() {
+  const hint = els.availabilityHint;
+  if (availHintTimer) {
+    clearTimeout(availHintTimer);
+    availHintTimer = null;
+  }
+  if (els.availabilityToggle) els.availabilityToggle.classList.remove("is-hinting");
+  if (!hint || hint.classList.contains("hidden")) return;
+  hint.classList.add("is-fading");
+  setTimeout(() => {
+    hint.classList.add("hidden");
+    hint.classList.remove("is-fading");
+  }, 600);
+}
+function maybeShowAvailabilityHint() {
+  const toggle = els.availabilityToggle;
+  const hint = els.availabilityHint;
+  if (!toggle || !hint || availHintStarted) return;
+  if (toggle.classList.contains("hidden")) return;
+  let seen = false;
+  try { seen = localStorage.getItem(AVAIL_HINT_KEY) === "1"; } catch {}
+  if (seen) return;
+  availHintStarted = true;
+  try { localStorage.setItem(AVAIL_HINT_KEY, "1"); } catch {}
+  toggle.classList.add("is-hinting");
+  hint.classList.remove("hidden", "is-fading");
+  availHintTimer = setTimeout(dismissAvailabilityHint, 5000);
+}
+
 function renderAvailabilityToggle() {
   const toggle = els.availabilityToggle;
   if (!toggle) return;
@@ -488,6 +522,8 @@ function renderAvailabilityToggle() {
   toggle.querySelectorAll(".availability-option").forEach((btn) => {
     btn.setAttribute("aria-pressed", String(btn.dataset.availability === current));
   });
+  if (signedIn) maybeShowAvailabilityHint();
+  else if (els.availabilityHint) els.availabilityHint.classList.add("hidden");
 }
 
 async function setAvailability(next) {
@@ -3298,6 +3334,7 @@ function setJoinMode(mode) {
 
 if (els.availabilityToggle) {
   els.availabilityToggle.addEventListener("click", (e) => {
+    dismissAvailabilityHint();
     const btn = e.target.closest(".availability-option");
     if (btn) {
       setAvailability(btn.dataset.availability);
