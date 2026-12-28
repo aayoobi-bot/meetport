@@ -54,18 +54,23 @@
   </script>
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=20261228d" />
+  <link rel="stylesheet" href="styles.css?v=20261228e" />
 </head>
 <body>
   <script>try{if(localStorage.getItem("meetport_session"))document.body.classList.add("signed-in","booting")}catch(e){}</script>
   <header class="topbar">
     <div class="container topbar-inner">
+      <button type="button" class="menu-btn" id="siteMenuBtn" aria-label="Menu" aria-expanded="false" aria-controls="siteMenuDrawer">
+        <span class="menu-bars" aria-hidden="true"><span></span><span></span><span></span></span>
+      </button>
       <a class="brand" href="./" aria-label="MeetPort home">
         <img class="brand-logo" src="meetport-logo.png" alt="MeetPort — global airport layover networking" width="888" height="203" />
       </a>
-      <nav class="topbar-links site-nav" aria-label="Main">
-        <a href="/" class="site-nav-link" aria-current="page">Home</a>
-        <a href="/how-it-works" class="site-nav-link">How It Works</a>
+      <nav class="site-menu-drawer" id="siteMenuDrawer" aria-label="Main" hidden>
+        <a href="/" class="site-menu-link" aria-current="page">Home</a>
+        <a href="/how-it-works" class="site-menu-link">How It Works</a>
+        <a href="/story" class="site-menu-link">Our Story</a>
+        <a href="/store" class="site-menu-link">Our Store</a>
       </nav>
       <div class="live-bar" id="liveBar">
         <button type="button" class="live-pill" id="livePill" aria-label="Edit your airport and gate">
@@ -87,8 +92,7 @@
   <div id="messagePops" class="msg-pops hidden" aria-live="polite" aria-label="New messages"></div>
 
   <section class="hero container">
-    <h1>Give the screen a break and enjoy real human interaction.</h1>
-    <p>Turning airport waits into real friendships.</p>
+    <h1>Turning airport waits into real friendship at any airport worldwide.</h1>
   </section>
 
 
@@ -389,7 +393,6 @@
   <footer class="footer container">
     <p class="copyright">© 2026 MeetPort<span class="copyright-extra">. All rights reserved.</span></p>
     <nav class="footer-links" aria-label="Legal">
-      <a href="/story" class="footer-about">Our Story</a>
       <a href="privacy.html">Privacy</a>
       <a href="terms.html">Terms</a>
       <button type="button" class="footer-shield-btn" id="footerSafetyShield" aria-haspopup="dialog" aria-label="Safety: airport emergency help, report or block a traveler" title="Safety: airport help, report or block">
@@ -576,5 +579,6 @@
     window.addEventListener("hashchange", go);
   })();
   </script>
+  <script src="site-menu.js?v=20261228e"></script>
 </body>
 </html>

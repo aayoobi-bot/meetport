@@ -8,14 +8,23 @@
   <title>Privacy — MeetPort</title>
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=20261227f" />
+  <link rel="stylesheet" href="styles.css?v=20261228e" />
 </head>
 <body>
   <header class="topbar">
     <div class="container topbar-inner">
+      <button type="button" class="menu-btn" id="siteMenuBtn" aria-label="Menu" aria-expanded="false" aria-controls="siteMenuDrawer">
+        <span class="menu-bars" aria-hidden="true"><span></span><span></span><span></span></span>
+      </button>
       <a class="brand" href="./" aria-label="MeetPort home">
         <img class="brand-logo" src="meetport-logo.png" alt="MeetPort — global airport layover networking" width="888" height="203" />
       </a>
+      <nav class="site-menu-drawer" id="siteMenuDrawer" aria-label="Main" hidden>
+        <a href="/" class="site-menu-link">Home</a>
+        <a href="/how-it-works" class="site-menu-link">How It Works</a>
+        <a href="/story" class="site-menu-link">Our Story</a>
+        <a href="/store" class="site-menu-link">Our Store</a>
+      </nav>
     </div>
   </header>
   <main class="container legal-page">
@@ -43,5 +52,6 @@
       <a href="terms.html">Terms</a>
     </nav>
   </footer>
+  <script src="site-menu.js?v=20261228e"></script>
 </body>
 </html>
