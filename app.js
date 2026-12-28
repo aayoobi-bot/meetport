@@ -471,6 +471,37 @@ function initials(name) {
   return name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
 }
 
+
+const MOOD_ORDER = ["Curious", "Chill", "Witty", "Thoughtful", "Adventurous", "Grounded"];
+const MOOD_RULES = [
+  ["Curious", ["tech", "ai", "data", "science", "journalism", "design"]],
+  ["Chill", ["coffee", "music", "food", "hospitality", "wellness", "lounge"]],
+  ["Witty", ["startup", "marketing", "sales", "media", "arts", "culture", "sport", "entrepreneur"]],
+  ["Thoughtful", ["policy", "law", "health", "medicine", "finance", "investing", "academia", "education", "research", "books", "writing", "diplomacy", "global affairs", "nonprofit"]],
+  ["Adventurous", ["travel", "aviation", "outdoor", "photography"]],
+  ["Grounded", ["engineering", "operations", "leadership", "family", "consulting", "infrastructure", "real estate"]],
+];
+function deriveMood(interests, headline, mode, windowType) {
+  const text = ([]).concat(Array.isArray(interests) ? interests : [], headline || "").join(" ").toLowerCase();
+  const scores = { Curious: 0, Chill: 0, Witty: 0, Thoughtful: 0, Adventurous: 0, Grounded: 0 };
+  MOOD_RULES.forEach(([mood, words]) => {
+    words.forEach((word) => {
+      if (new RegExp("\\b" + word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "s?\\b").test(text)) scores[mood] += 1;
+    });
+  });
+  if (mode === "upcoming") scores.Adventurous += 1;
+  if (windowType === "long") scores.Chill += 1;
+  let best = "Grounded";
+  let bestScore = 0;
+  MOOD_ORDER.forEach((mood) => {
+    if (scores[mood] > bestScore) {
+      best = mood;
+      bestScore = scores[mood];
+    }
+  });
+  return best;
+}
+
 function render() {
   applyLayout();
   const airport = resolveAirport(state.airportQuery);
@@ -640,7 +671,7 @@ function render() {
           '<div class="match-name">' + escapeHtml(m.name) + statusBadge(m) + travelerBadgeHtml(m.boardingPassVerified, m.plannedTrip) + "</div>" +
           '<div class="match-role">' + escapeHtml(m.role) + (m.org ? " · " + escapeHtml(m.org) : "") + "</div>" +
         "</div>" +
-        '<span class="match-score">' + m.score + "% match</span>" +
+        '<span class="match-mood">' + escapeHtml(MOOD_ORDER.includes(m.mood) ? m.mood : deriveMood(m.interests, m.role, m.mode, m.windowType)) + '</span>' +
       "</div>" +
       '<div class="match-meta">' +
         "<span>" + (m.displayGate ? "Gate <strong>" + escapeHtml(m.displayGate) + "</strong>" : "Gate not shared") +
@@ -1351,6 +1382,8 @@ function liveToMatch(t, idx) {
     verified: "",
     boardingPassVerified: !!t.boardingPassVerified,
     plannedTrip: !!t.plannedTrip,
+    mood: t.mood || "",
+    windowType: t.window_type || "",
     icebreakers: [
       "Hi " + first + ", I see we're both at " + t.airport_code + " — up for a good conversation before our flights?",
       "Looks like we're connecting through the same airport. Would love to say hello in person near the gate.",
@@ -2063,7 +2096,7 @@ function scheduleLayoverUpdate() {
           window_type: state.window,
           mode: state.mode === "upcoming" ? "upcoming" : "live",
           travel_date: state.mode === "upcoming" ? state.travelDate : undefined,
-        }),
+          }),
       });
       state.liveLayover = data.layover;
       state.myLayovers = data.layovers || state.myLayovers;
