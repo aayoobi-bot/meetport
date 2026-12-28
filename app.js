@@ -1032,7 +1032,7 @@ function setDictationUi(key, on) {
     btn.setAttribute("aria-pressed", String(on));
   }
   const input = threadInputEl(key);
-  if (input) input.placeholder = on ? "Listening..." : "Type a message...";
+  if (input) input.placeholder = on ? "Listening..." : "Say hello… (chat erases when conversation ends)";
   const hint = threadRoot().querySelector(".dictate-hint");
   if (hint) hint.classList.toggle("hidden", !on);
 }
@@ -1099,7 +1099,7 @@ function composeBarHtml(key, first, draft) {
         ? '<button type="button" class="chat-icon-btn chat-dictate' + (listening ? " is-listening" : "") + '" data-dictate="' + escapeHtml(key) + '" aria-label="Voice type" title="Voice type" aria-pressed="' + String(listening) + '">' + ICON_KEYBOARD + '<span class="chat-icon-caption">Dictate</span></button>'
         : "") +
       '<label class="sr-only" for="thread-' + escapeHtml(key) + '">Message ' + escapeHtml(first) + "</label>" +
-      '<input type="text" id="thread-' + escapeHtml(key) + '" class="chat-reply-input" data-thread-input="' + escapeHtml(key) + '" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="' + (listening ? "Listening..." : "Type a message...") + '" value="' + escapeHtml(draft) + '" />' +
+      '<input type="text" id="thread-' + escapeHtml(key) + '" class="chat-reply-input" data-thread-input="' + escapeHtml(key) + '" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="' + (listening ? "Listening..." : "Say hello… (chat erases when conversation ends)") + '" value="' + escapeHtml(draft) + '" />' +
       (canRecordVoice()
         ? '<button type="button" class="chat-icon-btn chat-record" data-record="' + escapeHtml(key) + '" aria-label="Record voice message" title="Record voice message">' + ICON_MIC + '<span class="chat-icon-caption">Voice</span></button>'
         : "") +
@@ -1215,6 +1215,7 @@ function renderMessagePops() {
           '<span class="msg-pop-top"><span class="msg-pop-name">' + escapeHtml(c.name) + "</span>" +
             (c.airport ? '<span class="msg-pop-airport">' + escapeHtml(c.airport) + "</span>" : "") + extra + "</span>" +
           '<span class="msg-pop-snippet">' + escapeHtml(c.snippet) + "</span>" +
+          '<span class="msg-pop-erase-hint">Erases automatically when the conversation ends</span>' +
         "</span>" +
       "</button>" +
       '<button type="button" class="msg-pop-close" data-pop-close="' + escapeHtml(c.senderId) + '" aria-label="Dismiss message from ' + escapeHtml(c.name) + '">&times;</button>' +
@@ -1715,10 +1716,12 @@ function conversationCard(c, unseenIds) {
     '<header class="conversation-head">' +
       '<button type="button" class="thread-back" data-close-thread aria-label="Back to messages">‹</button>' +
       '<div class="conversation-avatar" aria-hidden="true">' + escapeHtml(initials(c.name)) + "</div>" +
-      "<div><h4>" + escapeHtml(c.name) + (c.airport ? " · " + escapeHtml(c.airport) : "") +
+      "<div class=\"conversation-head-main\"><h4>" + escapeHtml(c.name) + (c.airport ? " · " + escapeHtml(c.airport) : "") +
         (hasNew ? ' <span class="hello-new-pill">New</span>' : "") + "</h4>" +
         (c.headline ? '<span class="muted">' + escapeHtml(c.headline) + "</span>" : "") + "</div>" +
+      '<button type="button" class="chat-erase-btn" data-erase-thread="' + escapeHtml(key) + '" title="End this chat and permanently erase its messages and voice notes">End &amp; erase</button>' +
     "</header>" +
+    '<p class="chat-erase-hint">Your chat erases automatically right after your conversation ends.</p>' +
     '<div class="chat-thread" data-thread="' + escapeHtml(key) + '">' +
       c.messages.map((m) => chatBubble(m, unseenIds)).join("") +
     "</div>" +
@@ -1729,6 +1732,50 @@ function conversationCard(c, unseenIds) {
     '<p class="fine-print dictate-hint' + (dictation.listening && dictation.key === key ? "" : " hidden") + '" aria-live="polite"><span class="dictate-pulse" aria-hidden="true"></span>Listening... speak now, then tap Send.</p>' +
     (status ? '<p class="fine-print chat-reply-status" role="status">' + escapeHtml(status) + "</p>" : "") +
   "</article>";
+}
+
+
+let eraseConfirmKey = null;
+let eraseConfirmTimer = null;
+
+function showErasedNotice(text) {
+  const note = document.getElementById("hellosLiveNote");
+  if (note) note.textContent = text || "Your conversations with other travelers. New messages appear here automatically.";
+}
+
+async function eraseThread(key, btn) {
+  if (!key || !state.token) return;
+  if (eraseConfirmKey !== key) {
+    eraseConfirmKey = key;
+    if (btn) {
+      btn.textContent = "Confirm erase";
+      btn.classList.add("is-confirm");
+    }
+    clearTimeout(eraseConfirmTimer);
+    eraseConfirmTimer = setTimeout(() => {
+      eraseConfirmKey = null;
+      renderHellos();
+    }, 4000);
+    return;
+  }
+  clearTimeout(eraseConfirmTimer);
+  eraseConfirmKey = null;
+  if (btn) { btn.disabled = true; btn.textContent = "Erasing…"; }
+  try {
+    await api("/api/hellos/erase", { method: "POST", body: JSON.stringify({ peer_user_id: key }) });
+    state.hellos.sent = (state.hellos.sent || []).filter((h) => String(h.to_user_id) !== String(key));
+    state.hellos.received = (state.hellos.received || []).filter((h) => String(h.from_user_id) !== String(key));
+    delete state.threadDrafts[key];
+    delete state.threadStatus[key];
+    clearPopsForSender(key);
+    if (String(state.openThread) === String(key)) state.openThread = null;
+    showErasedNotice("Conversation erased");
+    renderHellos();
+    renderMessagePops();
+  } catch (e) {
+    state.threadStatus[key] = e.message || "Could not erase this conversation. Please try again.";
+    renderHellos();
+  }
 }
 
 function renderHelloBanner(unseen) {
@@ -1934,6 +1981,11 @@ async function sendThreadMessage(key) {
       clearPopsForSender(state.openThread);
       renderHellos();
       window.scrollTo({ top: 0 });
+      return;
+    }
+    const eraseBtn = e.target.closest("[data-erase-thread]");
+    if (eraseBtn) {
+      eraseThread(eraseBtn.dataset.eraseThread, eraseBtn);
       return;
     }
     if (e.target.closest("[data-close-thread]")) {
