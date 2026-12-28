@@ -85,10 +85,11 @@
       micBtn.disabled = true;
       setStatus("Voice input isn't available in this browser. Type your question below.");
     }
-    setTimeout(() => { if (input && window.matchMedia && window.matchMedia("(min-width: 768px)").matches) input.focus(); }, 60);
+    setTimeout(() => { if (!liveOn && input && window.matchMedia && window.matchMedia("(min-width: 768px)").matches) input.focus(); }, 60);
   }
 
   function closePanel() {
+    endLive(false);
     panel.classList.add("hidden");
     document.body.classList.remove("concierge-open");
     fab.setAttribute("aria-expanded", "false");
@@ -105,19 +106,22 @@
   });
   if (closeBtn) closeBtn.addEventListener("click", closePanel);
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !panel.classList.contains("hidden")) closePanel();
+    if (e.key === "Escape" && !panel.classList.contains("hidden")) {
+      if (liveOn) endLive(true);
+      else closePanel();
+    }
   });
 
   if (speakToggle) speakToggle.addEventListener("click", () => {
     speakOn = !speakOn;
-    if (!speakOn) stopSpeaking();
+    if (!speakOn && !liveOn) stopSpeaking();
     try { localStorage.setItem("meetport_concierge_speak", speakOn ? "on" : "off"); } catch {}
     renderSpeakToggle();
   });
 
-  async function ask(raw, viaVoice) {
+  async function ask(raw, viaVoice, signal) {
     const message = String(raw || "").trim().slice(0, 400);
-    if (!message || busy) return;
+    if (!message || busy) return "";
     busy = true;
     if (micBtn) micBtn.disabled = true;
     syncComposer();
@@ -136,6 +140,7 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
+        signal: signal,
       });
       let data = {};
       try { data = await res.json(); } catch {}
@@ -148,10 +153,11 @@
     history.push({ role: "user", content: message });
     history.push({ role: "assistant", content: reply.slice(0, 400) });
     while (history.length > 4) history.shift();
-    speak(reply, viaVoice === true && !panel.classList.contains("hidden"));
+    if (viaVoice !== "live") speak(reply, viaVoice === true && !panel.classList.contains("hidden"));
     busy = false;
     if (micBtn) micBtn.disabled = !SpeechRec;
     syncComposer();
+    return reply;
   }
 
   if (form) form.addEventListener("submit", (e) => {
@@ -321,7 +327,10 @@
       btn.title = "Voice not supported here";
       return;
     }
-    btn.addEventListener("click", () => startVoice(mode));
+    btn.addEventListener("click", () => {
+      if (mode === "talk" && live) startLive();
+      else startVoice(mode);
+    });
   });
   if (input) {
     input.addEventListener("input", () => {
@@ -330,6 +339,296 @@
     });
   }
   syncComposer();
+
+  // ---- Live Voice Mode: continuous hands-free conversation using browser speech ----
+  const live = document.getElementById("conciergeLive");
+  const livePin = document.getElementById("conciergeLivePin");
+  const liveStatus = document.getElementById("conciergeLiveStatus");
+  const liveCaption = document.getElementById("conciergeLiveCaption");
+  const liveMute = document.getElementById("conciergeLiveMute");
+  const liveEnd = document.getElementById("conciergeLiveEnd");
+  let liveOn = false;
+  let liveMuted = false;
+  let liveState = "";
+  let liveRec = null;
+  let liveTimer = null;
+  let liveTurn = 0;
+  let liveUtterance = null;
+  let liveQuickEnds = 0;
+  let liveAbort = null;
+  let liveKeepAlive = null;
+
+  function liveClearTimer() { clearTimeout(liveTimer); liveTimer = null; }
+  function liveSetCaption(text) { if (liveCaption) liveCaption.textContent = text || ""; }
+
+  function liveSetState(next, message) {
+    liveState = next;
+    if (!live) return;
+    live.setAttribute("data-state", next);
+    live.classList.toggle("is-muted", liveMuted);
+    const labels = {
+      listening: "Listening…",
+      thinking: "Thinking…",
+      speaking: "Speaking…",
+      muted: "Mic muted",
+      paused: "Tap pin to speak",
+    };
+    liveStatus.textContent = next === "speaking" && liveMuted ? "Speaking… · Mic muted" : (labels[next] || "");
+    if (message) liveSetCaption(message);
+    liveMute.setAttribute("aria-pressed", liveMuted ? "true" : "false");
+    liveMute.setAttribute("aria-label", liveMuted ? "Unmute microphone" : "Mute microphone");
+    liveMute.querySelector(".live-mute-label").textContent = liveMuted ? "Unmute Mic" : "Mute Mic";
+    livePin.setAttribute("aria-label", next === "speaking" ? "Interrupt and speak" : next === "paused" ? "Tap pin to speak" : "MeetPort AI");
+  }
+
+  function liveStopRec() {
+    const rec = liveRec;
+    liveRec = null;
+    if (rec) {
+      rec.onstart = rec.onresult = rec.onerror = rec.onend = null;
+      try { rec.abort(); } catch {}
+    }
+  }
+
+  function liveStopSpeech() {
+    if (liveKeepAlive) { clearInterval(liveKeepAlive); liveKeepAlive = null; }
+    if (liveUtterance) {
+      liveUtterance.onstart = liveUtterance.onend = liveUtterance.onerror = null;
+      liveUtterance = null;
+    }
+    stopSpeaking();
+  }
+
+  function livePause(message) {
+    liveClearTimer();
+    liveStopRec();
+    if (!liveOn) return;
+    liveSetState(liveMuted ? "muted" : "paused", message);
+  }
+
+  function liveSchedule(delay) {
+    liveClearTimer();
+    if (!liveOn) return;
+    if (liveMuted) { liveSetState("muted"); return; }
+    const turn = liveTurn;
+    liveTimer = setTimeout(() => {
+      liveTimer = null;
+      if (liveOn && turn === liveTurn) liveListen();
+    }, delay);
+  }
+
+  function liveListen() {
+    liveClearTimer();
+    if (!liveOn) return;
+    if (liveMuted) { liveStopRec(); liveSetState("muted"); return; }
+    liveStopRec();
+    const turn = liveTurn;
+    const started = Date.now();
+    let heard = "";
+    let done = false;
+    let silenceTimer = null;
+    let rec;
+    try { rec = new SpeechRec(); } catch { livePause("Tap the pin to start listening again."); return; }
+    liveRec = rec;
+    rec.lang = navigator.language || "en-US";
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.maxAlternatives = 1;
+    liveSetState("listening");
+
+    const finish = () => {
+      if (done || liveRec !== rec || !liveOn || turn !== liveTurn) return;
+      done = true;
+      clearTimeout(silenceTimer);
+      liveStopRec();
+      const text = heard.trim();
+      if (text) { liveQuickEnds = 0; liveAsk(text); return; }
+      if (Date.now() - started < 1200) liveQuickEnds++; else liveQuickEnds = 0;
+      if (liveQuickEnds >= 4) { livePause("Listening paused. Tap the pin when you're ready."); return; }
+      liveSchedule(liveQuickEnds ? 500 : 250);
+    };
+
+    rec.onresult = (event) => {
+      if (liveRec !== rec || !liveOn) return;
+      let all = "";
+      let final = false;
+      for (let i = 0; i < event.results.length; i++) {
+        const r = event.results[i];
+        all += r[0].transcript + " ";
+        final = !!r.isFinal;
+      }
+      heard = all.replace(/\s+/g, " ").trim().slice(0, 400);
+      liveSetCaption(heard);
+      clearTimeout(silenceTimer);
+      silenceTimer = setTimeout(finish, final ? 450 : 1400);
+    };
+    rec.onerror = (event) => {
+      if (liveRec !== rec || !liveOn) return;
+      const err = event && event.error;
+      if (err === "no-speech" || err === "aborted") return; // onend restarts listening
+      done = true;
+      clearTimeout(silenceTimer);
+      if (heard) { liveStopRec(); liveAsk(heard); return; }
+      if (err === "not-allowed" || err === "service-not-allowed") livePause("Microphone access was blocked. Allow the microphone, then tap the pin.");
+      else if (err === "audio-capture") livePause("No microphone was found. Tap the pin to try again.");
+      else if (err === "network") livePause("Voice recognition lost its connection. Tap the pin to try again.");
+      else livePause("Tap the pin to try again.");
+    };
+    rec.onend = finish;
+    try { rec.start(); } catch { livePause("Tap the pin to start listening again."); }
+  }
+
+  async function liveAsk(text) {
+    const turn = ++liveTurn;
+    liveClearTimer();
+    liveSetState("thinking", text);
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    liveAbort = controller;
+    const timeout = setTimeout(() => { if (controller) controller.abort(); }, 30000);
+    let reply = "";
+    try {
+      reply = await ask(text, "live", controller ? controller.signal : undefined);
+    } catch {} finally {
+      clearTimeout(timeout);
+      if (liveAbort === controller) liveAbort = null;
+    }
+    if (!liveOn || turn !== liveTurn) return;
+    if (!reply) { livePause("Tap the pin to try again."); return; }
+    liveSpeak(reply);
+  }
+
+  function liveSpeak(reply) {
+    liveStopSpeech();
+    const turn = liveTurn;
+    let finished = false;
+    let guard = null;
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(guard);
+      if (!liveOn || turn !== liveTurn) return;
+      liveUtterance = null;
+      liveSchedule(250);
+    };
+    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+      liveSetState("speaking", reply);
+      liveTimer = setTimeout(done, 1200);
+      return;
+    }
+    liveSetState("speaking", reply);
+    try {
+      const u = new SpeechSynthesisUtterance(reply);
+      u.lang = navigator.language || "en-US";
+      u.rate = 1;
+      u.pitch = 1;
+      u.onend = done;
+      u.onerror = done;
+      liveUtterance = u;
+      guard = setTimeout(() => {
+        if (finished) return;
+        if (liveUtterance) liveUtterance.onstart = liveUtterance.onend = liveUtterance.onerror = null;
+        stopSpeaking();
+        done();
+      }, Math.min(90000, 6000 + reply.length * 110));
+      window.speechSynthesis.speak(u);
+      // Chrome/Safari can silently pause long utterances; keep the voice going.
+      liveKeepAlive = setInterval(() => {
+        if (finished || !liveOn) { clearInterval(liveKeepAlive); liveKeepAlive = null; return; }
+        try { if (window.speechSynthesis.speaking && window.speechSynthesis.paused) window.speechSynthesis.resume(); } catch {}
+      }, 4000);
+    } catch {
+      liveTimer = setTimeout(done, 800);
+    }
+  }
+
+  function startLive() {
+    if (!live || liveOn || busy || !SpeechRec) return;
+    if (voiceMode === "dictate") finishVoice(recognition);
+    else if (voiceMode) abortVoice();
+    stopSpeaking();
+    primeSpeech();
+    setStatus("");
+    if (input) input.blur();
+    liveOn = true;
+    liveMuted = false;
+    liveQuickEnds = 0;
+    liveTurn++;
+    liveSetCaption("Go ahead — I'm listening.");
+    live.classList.remove("hidden");
+    panel.classList.add("is-live");
+    const head = panel.querySelector(".concierge-head");
+    if (head) live.style.setProperty("--live-top", head.offsetHeight + "px");
+    setLiveBackground(true);
+    liveSetState("listening");
+    liveListen();
+    try { liveEnd.focus({ preventScroll: true }); } catch {}
+  }
+
+  function setLiveBackground(hide) {
+    Array.from(panel.children).forEach((child) => {
+      if (child === live || child.classList.contains("concierge-head")) return;
+      if (hide) {
+        child.setAttribute("inert", "");
+        child.setAttribute("aria-hidden", "true");
+      } else {
+        child.removeAttribute("inert");
+        child.removeAttribute("aria-hidden");
+      }
+    });
+  }
+
+  function endLive(returnFocus) {
+    if (!liveOn) return;
+    liveOn = false;
+    liveTurn++;
+    liveClearTimer();
+    liveStopRec();
+    liveStopSpeech();
+    live.classList.add("hidden");
+    panel.classList.remove("is-live");
+    setLiveBackground(false);
+    liveMuted = false;
+    liveSetState("");
+    liveSetCaption("");
+    syncComposer();
+    log.scrollTop = log.scrollHeight;
+    if (returnFocus) {
+      const target = micBtn && !micBtn.hidden ? micBtn : input;
+      try { target.focus({ preventScroll: true }); } catch {}
+    }
+  }
+
+  if (live) {
+    liveMute.addEventListener("click", () => {
+      if (!liveOn) return;
+      liveMuted = !liveMuted;
+      if (liveMuted) {
+        liveClearTimer();
+        liveStopRec();
+        if (liveState === "thinking" || liveState === "speaking") liveSetState(liveState);
+        else liveSetState("muted");
+      } else if (liveState === "thinking" || liveState === "speaking") {
+        liveSetState(liveState);
+      } else {
+        liveQuickEnds = 0;
+        liveListen();
+      }
+    });
+    liveEnd.addEventListener("click", () => endLive(true));
+    livePin.addEventListener("click", () => {
+      if (!liveOn || liveState === "thinking") return;
+      if (liveState === "listening" && liveRec) return;
+      liveTurn++;
+      liveClearTimer();
+      liveStopSpeech();
+      liveQuickEnds = 0;
+      if (liveMuted) {
+        liveMuted = false;
+      }
+      liveListen();
+    });
+    window.addEventListener("pagehide", () => endLive(false));
+  }
 
   // Empty match-board "Ask Concierge" button (delegated, since the board re-renders).
   document.addEventListener("click", (e) => {
