@@ -472,18 +472,16 @@ function initials(name) {
 }
 
 
-const MOOD_ORDER = ["Curious", "Chill", "Witty", "Thoughtful", "Adventurous", "Grounded"];
+const MOOD_ORDER = ["Curious", "Chill", "Thoughtful", "Adventurous"];
 const MOOD_RULES = [
-  ["Curious", ["tech", "ai", "data", "science", "journalism", "design"]],
-  ["Chill", ["coffee", "music", "food", "hospitality", "wellness", "lounge"]],
-  ["Witty", ["startup", "marketing", "sales", "media", "arts", "culture", "sport", "entrepreneur"]],
-  ["Thoughtful", ["policy", "law", "health", "medicine", "finance", "investing", "academia", "education", "research", "books", "writing", "diplomacy", "global affairs", "nonprofit"]],
+  ["Curious", ["tech", "ai", "data", "science", "journalism", "design", "startup", "marketing", "sales", "media", "arts", "culture", "entrepreneur"]],
+  ["Chill", ["coffee", "music", "food", "hospitality", "wellness", "lounge", "sport", "family"]],
+  ["Thoughtful", ["policy", "law", "health", "medicine", "finance", "investing", "academia", "education", "research", "books", "writing", "diplomacy", "global affairs", "nonprofit", "leadership", "engineering", "operations", "consulting", "infrastructure", "real estate"]],
   ["Adventurous", ["travel", "aviation", "outdoor", "photography"]],
-  ["Grounded", ["engineering", "operations", "leadership", "family", "consulting", "infrastructure", "real estate"]],
 ];
 function deriveMood(interests, headline, mode, windowType) {
   const text = ([]).concat(Array.isArray(interests) ? interests : [], headline || "").join(" ").toLowerCase();
-  const scores = { Curious: 0, Chill: 0, Witty: 0, Thoughtful: 0, Adventurous: 0, Grounded: 0 };
+  const scores = { Curious: 0, Chill: 0, Thoughtful: 0, Adventurous: 0 };
   MOOD_RULES.forEach(([mood, words]) => {
     words.forEach((word) => {
       if (new RegExp("\\b" + word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "s?\\b").test(text)) scores[mood] += 1;
@@ -491,7 +489,7 @@ function deriveMood(interests, headline, mode, windowType) {
   });
   if (mode === "upcoming") scores.Adventurous += 1;
   if (windowType === "long") scores.Chill += 1;
-  let best = "Grounded";
+  let best = "Curious";
   let bestScore = 0;
   MOOD_ORDER.forEach((mood) => {
     if (scores[mood] > bestScore) {
