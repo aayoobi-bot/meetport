@@ -692,8 +692,7 @@ function render() {
     empty.innerHTML =
       "<p><strong>No travelers here yet at " + code + "</strong></p>" +
       "<p>You're early! Invite someone you're traveling with, or check back soon — new travelers appear here automatically.</p>" +
-      '<button type="button" class="btn btn-primary people-share-btn">&#8599; Share My Layover</button>';
-    empty.querySelector(".people-share-btn").onclick = () => { if (els.shareLayoverBtn && !els.shareLayoverBtn.classList.contains("hidden")) els.shareLayoverBtn.click(); };
+      '<button type="button" class="btn btn-primary people-concierge-btn">Ask Concierge</button>';
     els.matchesGrid.appendChild(empty);
   }
 
@@ -712,7 +711,10 @@ function render() {
           '<div class="match-name">' + escapeHtml(m.name) + statusBadge(m) + travelerBadgeHtml(m.boardingPassVerified, m.plannedTrip) + "</div>" +
           '<div class="match-role">' + escapeHtml(m.role) + (m.org ? " · " + escapeHtml(m.org) : "") + "</div>" +
         "</div>" +
-        '<span class="match-mood' + (m.availability === "busy" ? " is-busy" : "") + '">' + (m.availability === "busy" ? "Busy" : "Available") + '</span>' +
+        '<div class="match-head-side">' +
+          '<span class="match-mood' + (m.availability === "busy" ? " is-busy" : "") + '">' + (m.availability === "busy" ? "Busy" : "Available") + '</span>' +
+          safetyShieldHtml(m.userId, m.name) +
+        '</div>' +
       "</div>" +
       '<div class="match-meta">' +
         "<span>" + (m.displayGate ? "Gate <strong>" + escapeHtml(m.displayGate) + "</strong>" : "Gate not shared") +
@@ -1849,6 +1851,7 @@ function conversationCard(c, unseenIds) {
         (hasNew ? ' <span class="hello-new-pill">New</span>' : "") + "</h4>" +
         (c.headline ? '<span class="muted">' + escapeHtml(c.headline) + "</span>" : "") + "</div>" +
       '<button type="button" class="chat-erase-btn" data-erase-thread="' + escapeHtml(key) + '" title="End this chat and permanently erase its messages and voice notes">End &amp; erase</button>' +
+      safetyShieldHtml(key, c.name) +
     "</header>" +
     '<p class="chat-erase-hint">Your chat erases automatically right after your conversation ends.</p>' +
     '<div class="chat-thread" data-thread="' + escapeHtml(key) + '">' +
@@ -3361,3 +3364,394 @@ if (els.availabilityToggle) {
     setAvailability(next);
   });
 }
+
+const SAFETY_SHIELD_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.2 8.4-7 10-3.8-1.6-7-5-7-10V6l7-3z"/></svg>';
+function safetyShieldHtml(userId, name) {
+  if (!userId) return "";
+  const safeName = escapeHtml(name || "this traveler");
+  return '<button type="button" class="safety-shield-btn" data-safety-user="' + escapeHtml(userId) + '" data-safety-name="' + safeName + '" aria-label="Safety options: report or block ' + safeName + '" title="Report or block">' + SAFETY_SHIELD_SVG + "</button>";
+}
+
+// ==========================================================================
+// MeetPort Concierge (free tier: browser speech + /api/concierge on Workers AI)
+// ==========================================================================
+(function initConcierge() {
+  const fab = document.getElementById("conciergeFab");
+  const panel = document.getElementById("conciergePanel");
+  if (!fab || !panel) return;
+  const log = document.getElementById("conciergeLog");
+  const closeBtn = document.getElementById("conciergeClose");
+  const speakToggle = document.getElementById("conciergeSpeakToggle");
+  const micBtn = document.getElementById("conciergeMic");
+  const micLabel = document.getElementById("conciergeMicLabel");
+  const form = document.getElementById("conciergeForm");
+  const input = document.getElementById("conciergeInput");
+  const sendBtn = document.getElementById("conciergeSend");
+  const statusEl = document.getElementById("conciergeStatus");
+
+  const history = []; // { role, content }
+  let busy = false;
+  let speakOn = true;
+  try { speakOn = localStorage.getItem("meetport_concierge_speak") !== "off"; } catch {}
+
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  let recognition = null;
+  let listening = false;
+
+  function setStatus(text) { if (statusEl) statusEl.textContent = text || ""; }
+
+  function addMsg(role, text, pending) {
+    const el = document.createElement("div");
+    el.className = "concierge-msg " + (role === "user" ? "concierge-msg-user" : "concierge-msg-bot") + (pending ? " concierge-msg-pending" : "");
+    el.textContent = text;
+    log.appendChild(el);
+    log.scrollTop = log.scrollHeight;
+    return el;
+  }
+
+  function stopSpeaking() {
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch {}
+  }
+
+  function speak(text) {
+    if (!speakOn || !window.speechSynthesis || !text) return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = (navigator.language || "en-US");
+      u.rate = 1;
+      u.pitch = 1;
+      window.speechSynthesis.speak(u);
+    } catch {}
+  }
+
+  function renderSpeakToggle() {
+    if (!speakToggle) return;
+    speakToggle.setAttribute("aria-pressed", speakOn ? "true" : "false");
+    speakToggle.setAttribute("aria-label", speakOn ? "Speak replies is on. Tap to mute." : "Speak replies is off. Tap to turn on.");
+    const label = speakToggle.querySelector(".concierge-speak-text");
+    if (label) label.textContent = speakOn ? "Speak replies" : "Muted";
+  }
+  renderSpeakToggle();
+
+  function conciergeContext() {
+    let airport = "";
+    try {
+      const a = resolveAirport(state.airportQuery);
+      if (a && a.code) airport = a.code;
+    } catch {}
+    let gate = "";
+    try { gate = (state.gate || "").trim(); } catch {}
+    let mode = "";
+    try { mode = state.mode === "upcoming" ? "upcoming" : "live"; } catch {}
+    return { airport, gate, mode };
+  }
+
+  function openPanel() {
+    panel.classList.remove("hidden");
+    document.body.classList.add("concierge-open");
+    fab.setAttribute("aria-expanded", "true");
+    setStatus("");
+    if (!SpeechRec && micBtn) {
+      micLabel.textContent = "Voice not supported here";
+      micBtn.disabled = true;
+      setStatus("Voice input isn't available in this browser. Type your question below.");
+    }
+    setTimeout(() => { if (input && window.matchMedia && window.matchMedia("(min-width: 768px)").matches) input.focus(); }, 60);
+  }
+
+  function closePanel() {
+    panel.classList.add("hidden");
+    document.body.classList.remove("concierge-open");
+    fab.setAttribute("aria-expanded", "false");
+    stopListening(true);
+    stopSpeaking();
+  }
+
+  window.meetportOpenConcierge = openPanel;
+
+  fab.addEventListener("click", () => {
+    if (panel.classList.contains("hidden")) openPanel();
+    else closePanel();
+  });
+  if (closeBtn) closeBtn.addEventListener("click", closePanel);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !panel.classList.contains("hidden")) closePanel();
+  });
+
+  if (speakToggle) speakToggle.addEventListener("click", () => {
+    speakOn = !speakOn;
+    if (!speakOn) stopSpeaking();
+    try { localStorage.setItem("meetport_concierge_speak", speakOn ? "on" : "off"); } catch {}
+    renderSpeakToggle();
+  });
+
+  async function ask(raw) {
+    const message = String(raw || "").trim().slice(0, 400);
+    if (!message || busy) return;
+    busy = true;
+    if (sendBtn) sendBtn.disabled = true;
+    stopSpeaking();
+    addMsg("user", message);
+    const pending = addMsg("bot", "Thinking…", true);
+    setStatus("");
+    const ctx = conciergeContext();
+    const payload = { message, history: history.slice(-4) };
+    if (ctx.airport) payload.airport = ctx.airport;
+    if (ctx.gate) payload.gate = ctx.gate;
+    if (ctx.mode) payload.mode = ctx.mode;
+    let reply = "";
+    try {
+      const res = await fetch(API_BASE + "/api/concierge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      let data = {};
+      try { data = await res.json(); } catch {}
+      if (res.ok && data && typeof data.reply === "string" && data.reply.trim()) reply = data.reply.trim();
+      else if (data && data.error) reply = data.error;
+    } catch {}
+    if (!reply) reply = "Sorry, I couldn't reach the Concierge just now. Please try again in a moment.";
+    pending.remove();
+    addMsg("bot", reply);
+    history.push({ role: "user", content: message });
+    history.push({ role: "assistant", content: reply.slice(0, 400) });
+    while (history.length > 4) history.shift();
+    speak(reply);
+    busy = false;
+    if (sendBtn) sendBtn.disabled = false;
+  }
+
+  if (form) form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const text = input ? input.value : "";
+    if (input) input.value = "";
+    ask(text);
+  });
+
+  panel.querySelectorAll("[data-concierge-prompt]").forEach((chip) => {
+    chip.addEventListener("click", () => ask(chip.getAttribute("data-concierge-prompt")));
+  });
+
+  function setListening(on) {
+    listening = on;
+    if (!micBtn) return;
+    micBtn.classList.toggle("is-listening", on);
+    micBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    if (micLabel && SpeechRec) micLabel.textContent = on ? "Listening…" : "Tap to speak";
+  }
+
+  function stopListening(abort) {
+    if (recognition && listening) {
+      try { abort ? recognition.abort() : recognition.stop(); } catch {}
+    }
+    setListening(false);
+  }
+
+  if (micBtn && SpeechRec) {
+    micBtn.addEventListener("click", () => {
+      if (listening) { stopListening(false); return; }
+      if (busy) return;
+      stopSpeaking();
+      try {
+        recognition = new SpeechRec();
+        recognition.lang = navigator.language || "en-US";
+        recognition.interimResults = true;
+        recognition.continuous = false;
+        recognition.maxAlternatives = 1;
+        let finalText = "";
+        recognition.onstart = () => { setListening(true); setStatus("Listening… speak now."); };
+        recognition.onresult = (event) => {
+          let interim = "";
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const r = event.results[i];
+            if (r.isFinal) finalText += r[0].transcript;
+            else interim += r[0].transcript;
+          }
+          if (input && (interim || finalText)) input.value = (finalText + interim).trim();
+        };
+        recognition.onerror = (event) => {
+          setListening(false);
+          const err = event && event.error;
+          if (err === "not-allowed" || err === "service-not-allowed") setStatus("Microphone access was blocked. You can type your question below.");
+          else if (err === "no-speech") setStatus("I didn't hear anything. Tap the mic to try again.");
+          else if (err !== "aborted") setStatus("Voice input had a problem. You can type your question below.");
+        };
+        recognition.onend = () => {
+          const wasListening = listening;
+          setListening(false);
+          const text = (finalText || (input ? input.value : "")).trim();
+          if (wasListening || text) setStatus("");
+          if (text) {
+            if (input) input.value = "";
+            ask(text);
+          }
+        };
+        recognition.start();
+      } catch {
+        setListening(false);
+        setStatus("Voice input isn't available right now. You can type your question below.");
+      }
+    });
+  } else if (micBtn) {
+    micBtn.disabled = true;
+    if (micLabel) micLabel.textContent = "Voice not supported here";
+  }
+
+  // Empty match-board "Ask Concierge" button (delegated, since the board re-renders).
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest && e.target.closest(".people-concierge-btn");
+    if (btn) openPanel();
+  });
+})();
+
+// ==========================================================================
+// Safety shield: Report & Block
+// ==========================================================================
+(function initSafetyShield() {
+  const modal = document.getElementById("safetyShieldModal");
+  const body = document.getElementById("safetyShieldBody");
+  const title = document.getElementById("safetyShieldTitle");
+  const closeBtn = document.getElementById("safetyShieldClose");
+  if (!modal || !body) return;
+  let target = null; // { id, name }
+  let lastFocus = null;
+
+  const REASONS = ["Harassment or unsafe behavior", "Solicitation or spam", "Fake profile or underage", "Other"];
+
+  function firstName() {
+    return String((target && target.name) || "traveler").trim().split(/\s+/)[0] || "traveler";
+  }
+
+  function open(id, name) {
+    if (!id) return;
+    target = { id: String(id), name: name || "Traveler" };
+    lastFocus = document.activeElement;
+    renderMenu();
+    modal.classList.remove("hidden");
+    document.body.classList.add("modal-open");
+    const dialog = modal.querySelector(".modal");
+    if (dialog) setTimeout(() => dialog.focus(), 30);
+  }
+
+  function close() {
+    modal.classList.add("hidden");
+    const anyOther = [...document.querySelectorAll(".modal-backdrop")].some((m) => m !== modal && !m.classList.contains("hidden"));
+    if (!anyOther) document.body.classList.remove("modal-open");
+    target = null;
+    if (lastFocus && lastFocus.focus) { try { lastFocus.focus(); } catch {} }
+  }
+
+  function renderMenu() {
+    const n = escapeHtml(firstName());
+    title.textContent = "Safety options";
+    body.innerHTML =
+      '<p class="shield-lead">Choose what you would like to do about ' + escapeHtml(target.name) + '.</p>' +
+      '<div class="shield-actions">' +
+        '<button type="button" class="shield-action shield-danger" data-shield="block"><strong>Block ' + n + '</strong><span>Hide them from your match board, erase your conversation, and stop future messages.</span></button>' +
+        '<button type="button" class="shield-action" data-shield="report"><strong>Report ' + n + '</strong><span>Tell MeetPort about harassment, spam, or a fake profile.</span></button>' +
+      '</div>' +
+      '<p class="shield-status" role="status"></p>' +
+      '<div class="modal-actions"><button type="button" class="link-btn" data-shield="close">Cancel</button></div>';
+  }
+
+  function renderReasons() {
+    const n = escapeHtml(firstName());
+    title.textContent = "Report " + firstName();
+    body.innerHTML =
+      '<p class="shield-lead">Why are you reporting ' + n + '?</p>' +
+      '<div class="shield-reasons">' +
+        REASONS.map((r) => '<button type="button" class="shield-reason" data-shield-reason="' + escapeHtml(r) + '">' + escapeHtml(r) + '</button>').join("") +
+      '</div>' +
+      '<p class="shield-status" role="status"></p>' +
+      '<div class="modal-actions"><button type="button" class="link-btn shield-back" data-shield="menu">Back</button></div>';
+  }
+
+  function setShieldStatus(text) {
+    const s = body.querySelector(".shield-status");
+    if (s) s.textContent = text || "";
+  }
+
+  function refreshAfterBlock() {
+    try {
+      const airport = resolveAirport(state.airportQuery);
+      if (airport && airport.code) {
+        matchesLoadedFor = {};
+        loadMatches(airport.code);
+      }
+    } catch {}
+    try { if (typeof loadHellos === "function") pollHellos(true); } catch {}
+  }
+
+  async function doBlock() {
+    if (!target) return;
+    if (!state.token) { setShieldStatus("Please join MeetPort first to block a traveler."); return; }
+    const id = target.id;
+    const n = firstName();
+    setShieldStatus("Blocking…");
+    try {
+      await api("/api/block", { method: "POST", body: JSON.stringify({ target_user_id: id }) });
+    } catch (err) {
+      setShieldStatus((err && err.message) || "Could not block this traveler. Please try again.");
+      return;
+    }
+    if (state.openThread && String(state.openThread) === String(id)) state.openThread = null;
+    // Remove locally right away so the board updates before the refresh returns.
+    try {
+      Object.keys(state.liveByAirport || {}).forEach((code) => {
+        state.liveByAirport[code] = (state.liveByAirport[code] || []).filter((t) => String(t.id) !== String(id));
+      });
+    } catch {}
+    close();
+    refreshAfterBlock();
+    try { render(); } catch {}
+    try { showErasedNotice("You blocked " + n + ". They are hidden from your match board and your conversation was erased."); } catch {}
+  }
+
+  async function doReport(reason) {
+    if (!target) return;
+    if (!state.token) { setShieldStatus("Please join MeetPort first to report a traveler."); return; }
+    const n = firstName();
+    setShieldStatus("Sending report…");
+    try {
+      await api("/api/report", { method: "POST", body: JSON.stringify({ target_user_id: target.id, reason }) });
+    } catch (err) {
+      setShieldStatus((err && err.message) || "Could not send the report. Please try again.");
+      return;
+    }
+    title.textContent = "Report sent";
+    body.innerHTML =
+      '<p class="shield-done">Thank you. Your report about ' + escapeHtml(n) + ' was sent to MeetPort.</p>' +
+      '<div class="shield-actions">' +
+        '<button type="button" class="shield-action shield-danger" data-shield="block"><strong>Also block ' + escapeHtml(n) + '</strong><span>Hide them from your match board and erase your conversation.</span></button>' +
+      '</div>' +
+      '<p class="shield-status" role="status"></p>' +
+      '<div class="modal-actions"><button type="button" class="btn btn-secondary" data-shield="close">Done</button></div>';
+  }
+
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) { close(); return; }
+    const reasonBtn = e.target.closest("[data-shield-reason]");
+    if (reasonBtn) { doReport(reasonBtn.getAttribute("data-shield-reason")); return; }
+    const act = e.target.closest("[data-shield]");
+    if (!act) return;
+    const what = act.getAttribute("data-shield");
+    if (what === "close") close();
+    else if (what === "menu") renderMenu();
+    else if (what === "report") renderReasons();
+    else if (what === "block") doBlock();
+  });
+  if (closeBtn) closeBtn.addEventListener("click", close);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !modal.classList.contains("hidden")) close();
+  });
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest && e.target.closest(".safety-shield-btn");
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    open(btn.getAttribute("data-safety-user"), btn.getAttribute("data-safety-name"));
+  });
+})();
