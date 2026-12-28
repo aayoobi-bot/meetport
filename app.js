@@ -76,6 +76,7 @@ const ALL_INTERESTS = [
   "Entrepreneurship",
   "Sustainability",
 ];
+const POPULAR_INTEREST_COUNT = 9; // shown by default in the Edit pop-up
 const OTHER_INTEREST = "Other";
 const MAX_INTERESTS = 12; // matches the API limit
 
@@ -190,6 +191,7 @@ const state = {
   linkedinUrl: "",
   linkedinOpen: false,
   otherOpen: false,
+  interestsExpanded: false,
   phone: false,
   interests: [],
   disclaimer: false,
@@ -639,8 +641,26 @@ function render() {
     };
     els.interestChips.appendChild(btn);
   };
-  ALL_INTERESTS.forEach((interest) => makeChip(interest, hasInterest(interest), false));
+  // Compact interests: show the popular set by default; "+ More interests" reveals the rest in place.
+  const popular = ALL_INTERESTS.slice(0, POPULAR_INTEREST_COUNT);
+  const rest = ALL_INTERESTS.slice(POPULAR_INTEREST_COUNT);
+  const expanded = !!state.interestsExpanded;
+  popular.forEach((interest) => makeChip(interest, hasInterest(interest), false));
+  // Keep any already-selected interest from the hidden set visible so nothing looks lost.
+  rest.forEach((interest) => { if (expanded || hasInterest(interest)) makeChip(interest, hasInterest(interest), false); });
   custom.forEach((interest) => makeChip(interest, true, true));
+  if (rest.length) {
+    const moreBtn = document.createElement("button");
+    moreBtn.type = "button";
+    moreBtn.className = "chip chip-more" + (expanded ? " is-open" : "");
+    moreBtn.textContent = expanded ? "− Fewer interests" : "+ More interests";
+    moreBtn.setAttribute("aria-expanded", String(expanded));
+    moreBtn.onclick = () => {
+      state.interestsExpanded = !expanded;
+      render();
+    };
+    els.interestChips.appendChild(moreBtn);
+  }
   const otherBtn = document.createElement("button");
   otherBtn.type = "button";
   const otherOn = state.otherOpen || custom.length > 0;
@@ -816,7 +836,14 @@ els.airportInput.addEventListener("input", (e) => { state.airportQuery = e.targe
 els.flightInput.addEventListener("input", (e) => { state.flight = e.target.value; render(); });
 els.gateInput.addEventListener("input", (e) => { state.gate = e.target.value; render(); });
 els.windowSelect.addEventListener("change", (e) => { state.window = e.target.value; render(); });
-els.nameInput.addEventListener("input", (e) => { state.name = e.target.value; });
+els.nameInput.addEventListener("input", (e) => {
+  state.name = e.target.value;
+  const signedInAs = document.getElementById("setupSignedInAs");
+  if (signedInAs && state.user) {
+    const displayName = String(state.name || state.user.name || "").trim();
+    signedInAs.textContent = displayName ? "Signed in as " + displayName : "Signed in";
+  }
+});
 els.headlineInput.addEventListener("input", (e) => { state.headline = e.target.value; });
 els.linkedinBtn.addEventListener("click", () => {
   state.linkedinOpen = !(state.linkedinOpen || state.linkedinUrl);
@@ -1395,6 +1422,12 @@ function renderAccount(airport) {
     else if (isPassAccount(state.user)) els.signedInBadge.textContent = "✓ Signed in";
     else els.signedInBadge.textContent = "✓ Signed in as " + state.user.email;
     if (els.emailInput) els.emailInput.value = state.user.email;
+  }
+  const signedInAs = document.getElementById("setupSignedInAs");
+  if (signedInAs) {
+    const displayName = String(state.name || (state.user && state.user.name) || "").trim();
+    signedInAs.textContent = signedIn ? (displayName ? "Signed in as " + displayName : "Signed in") : "";
+    signedInAs.classList.toggle("hidden", !signedIn);
   }
   if (els.emailSigninBtn) {
     els.emailSigninBtn.disabled = state.signingIn;

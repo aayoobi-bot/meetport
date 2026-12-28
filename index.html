@@ -54,7 +54,7 @@
   </script>
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=20261227v" />
+  <link rel="stylesheet" href="styles.css?v=20261227x" />
 </head>
 <body>
   <script>try{if(localStorage.getItem("meetport_session"))document.body.classList.add("signed-in","booting")}catch(e){}</script>
@@ -181,7 +181,11 @@
           <h2 id="setupTitle">Your layover</h2>
           <p class="muted">Add your airport, gate, and interests so nearby travelers can find you.</p>
         </div>
-        <button type="button" class="setup-close" id="setupCloseBtn" aria-label="Close setup">&times;</button>
+        <div class="setup-head-actions">
+          <span class="setup-signed-in" id="setupSignedInAs"></span>
+          <button type="button" id="signOutBtn" class="setup-signout">Sign out</button>
+          <button type="button" class="setup-close" id="setupCloseBtn" aria-label="Close setup">&times;</button>
+        </div>
       </div>
     <!-- Step 1 -->
     <section class="card layover-card" id="layoverSection" aria-labelledby="step1Title">
@@ -270,7 +274,6 @@
       <div class="email-signin" id="emailSignin">
         <div class="signed-in-row hidden" id="signedInRow">
           <span class="badge badge-success" id="signedInBadge">✓ Signed in</span>
-          <button type="button" id="signOutBtn" class="btn btn-secondary">Sign out</button>
         </div>
         <p class="fine-print" id="signinStatus" role="status" aria-live="polite"></p>
       </div>
@@ -518,6 +521,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261227w"></script>
+  <script src="app.js?v=20261227x"></script>
 </body>
 </html>

@@ -2774,3 +2774,76 @@ body:not(.signed-in) .topbar-how:hover { background: #d7f0e1; }
   .footer .footer-links { gap: 4px 8px; }
   .footer .footer-links a { font-size: 0.7rem; }
 }
+
+
+/* ==========================================================================
+   Edit pop-up: Sign out in the header + compact interests (2026-12-27x)
+   ========================================================================== */
+.setup-modal { padding-top: 0; }
+.setup-head {
+  position: sticky; top: 0; z-index: 6;
+  align-items: center;
+  margin: 0 -16px 14px; padding: 14px 16px 10px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  border-radius: 20px 20px 0 0;
+}
+@media (min-width: 680px) {
+  .setup-modal { padding-top: 0; }
+  .setup-head { margin: 0 -22px 14px; padding: 16px 22px 12px; }
+}
+.setup-head-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.setup-signout {
+  border: 1px solid #c9dcf2; background: var(--accent-soft); color: var(--accent);
+  border-radius: 999px; font: inherit; font-weight: 700; font-size: 0.86rem;
+  padding: 8px 14px; min-height: 40px; cursor: pointer; white-space: nowrap;
+}
+.setup-signout:hover, .setup-signout:focus-visible { background: #dceafa; border-color: #a9c8ea; outline: none; }
+.setup-modal .chips { gap: 6px; }
+.setup-modal .chip { min-height: 36px; padding: 6px 11px; font-size: 0.82rem; }
+.setup-modal .chip.chip-more {
+  background: var(--accent-soft); border-color: #c9dcf2; border-style: dashed; color: var(--accent);
+}
+.setup-modal .chip.chip-more.is-open { border-style: solid; }
+
+/* Signed-in label beside Sign out */
+.setup-signed-in {
+  color: var(--accent); font-size: 0.8rem; font-weight: 700;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px;
+}
+.setup-signed-in.hidden { display: none; }
+.setup-account .signed-in-row { display: none; }
+@media (max-width: 520px) {
+  .setup-head { flex-wrap: wrap; row-gap: 6px; }
+  .setup-head-copy { flex: 1 1 100%; order: 2; }
+  .setup-head-actions { flex: 1 1 100%; order: 1; justify-content: flex-end; }
+  .setup-signed-in { margin-right: auto; max-width: 60%; }
+  .setup-head-copy .muted { margin-bottom: 0; }
+}
+
+/* Edit pop-up: full cobalt-blue coordination */
+.setup-modal .mode-pill.active,
+.setup-modal .mode-pill[data-mode="upcoming"].active {
+  background: var(--accent-soft); color: var(--accent);
+  box-shadow: inset 0 0 0 1.5px #bcd3ec;
+}
+.setup-modal .mode-pill:hover { color: var(--accent); }
+.setup-modal .chip.active {
+  background: var(--accent-soft); border-color: #9cc0e6; color: var(--accent);
+}
+.setup-modal .hub-pill.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.setup-modal .btn-primary,
+.setup-modal .golive-row .btn-primary {
+  background: linear-gradient(135deg, #156fd1 0%, #0b5cad 100%); color: #fff; border-color: transparent;
+}
+.setup-modal .btn-primary:hover:not(:disabled) { background: linear-gradient(135deg, #0b5cad 0%, #094a8c 100%); }
+.setup-modal .btn-linkedin { background: var(--accent); }
+.setup-modal .btn-linkedin:hover { background: var(--accent-hover); }
+.setup-modal .btn-linkedin.verified { background: var(--success-bg); }
+.setup-modal input:focus, .setup-modal select:focus, .setup-modal textarea:focus {
+  outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(11, 92, 173, 0.16);
+}
+.setup-modal button:focus-visible, .setup-modal summary:focus-visible {
+  outline: 3px solid rgba(11, 92, 173, 0.35); outline-offset: 2px;
+}
+.setup-modal .optional-details summary { color: var(--accent); }
