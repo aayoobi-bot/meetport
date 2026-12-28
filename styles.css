@@ -3232,3 +3232,10 @@ body.signed-in .topbar .live-bar { margin-left: auto; }
   body.signed-in .topbar .brand-logo { height: 26px; }
   body.signed-in .topbar .menu-btn { width: 36px; height: 36px; margin-right: 4px; }
 }
+
+/* Center the single home headline under the centered logo (2026-12-28f) */
+.hero, .hero h1,
+body:not(.signed-in) .hero, body:not(.signed-in) .hero h1 {
+  text-align: center;
+  margin-inline: auto;
+}
