@@ -3120,11 +3120,16 @@ async function joinPlannedTrip(e) {
   const airport = resolveAirport(airportRaw);
   if (!name) { status.textContent = "Please enter your name."; const n = $("joinName"); if (n) n.focus(); return; }
   if (!airport || airport.pending || !/^[A-Z]{3}$/.test(airport.code)) { status.textContent = "Please enter a 3-letter airport code, like IAD."; return; }
+  const upcoming = joinMode === "upcoming";
+  const dateEl = $("joinTravelDateInput");
+  if (upcoming && !(dateEl && dateEl.value)) {
+    status.textContent = "Please choose your travel date so we can match you with travelers on the same day.";
+    if (dateEl) { try { dateEl.focus(); } catch {} }
+    return;
+  }
   if (!requireAge()) { status.textContent = ""; return; }
   status.textContent = "Joining…";
   try {
-    const upcoming = joinMode === "upcoming";
-    const dateEl = $("joinTravelDateInput");
     const travelDate = upcoming && dateEl && dateEl.value ? dateEl.value : undefined;
     const data = await api("/api/auth/quick-plan", {
       method: "POST",
@@ -3247,6 +3252,14 @@ async function bottomJoin() {
   }
   const status = document.getElementById("bottomJoinStatus");
   if (status) status.textContent = "";
+  const upcomingDateEl = document.getElementById("joinTravelDateInput");
+  if (joinMode === "upcoming" && !(upcomingDateEl && upcomingDateEl.value)) {
+    const msg = "Please choose your travel date so we can match you with travelers on the same day.";
+    const planStatus = document.getElementById("planStatus");
+    if (status) status.textContent = msg; else if (planStatus) planStatus.textContent = msg;
+    if (upcomingDateEl) { try { upcomingDateEl.focus(); } catch {} }
+    return;
+  }
   await withJoinAgreement(() => joinPlannedTrip());
 }
 
@@ -3344,6 +3357,11 @@ function setJoinMode(mode) {
   if (upBtn) upBtn.addEventListener("click", () => setJoinMode("upcoming"));
   const dateEl = document.getElementById("joinTravelDateInput");
   if (dateEl) {
+    dateEl.addEventListener("change", () => {
+      const s = document.getElementById("planStatus");
+      if (s && /travel date/.test(s.textContent)) s.textContent = "";
+    });
+    dateEl.required = true;
     const today = new Date();
     const iso = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
     dateEl.min = iso;
