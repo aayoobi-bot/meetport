@@ -54,7 +54,7 @@
   </script>
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=20261228q" />
+  <link rel="stylesheet" href="styles.css?v=20261228r" />
 </head>
 <body>
   <script>try{if(localStorage.getItem("meetport_session"))document.body.classList.add("signed-in","booting")}catch(e){}</script>
@@ -533,12 +533,17 @@
       <form id="conciergeForm" class="concierge-form" autocomplete="off">
         <label class="sr-only" for="conciergeInput" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Type a question for MeetPort AI</label>
         <input type="text" id="conciergeInput" class="concierge-input" maxlength="400" placeholder="Ask MeetPort AI…" enterkeyhint="send" />
-        <button type="button" id="conciergeMic" class="concierge-mic" aria-pressed="false" aria-label="Speak to MeetPort AI" title="Speak to MeetPort AI">
+        <button type="button" id="conciergeDictate" class="concierge-mic concierge-dictate" aria-pressed="false" aria-label="Dictate your message" title="Dictate your message">
           <span class="concierge-mic-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
           </span>
         </button>
-        <button type="submit" id="conciergeSend" class="concierge-send" aria-label="Send" title="Send">
+        <button type="button" id="conciergeMic" class="concierge-mic concierge-voice" aria-pressed="false" aria-label="Talk to MeetPort AI" title="Talk to MeetPort AI">
+          <span class="concierge-mic-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" focusable="false"><path d="M4 10v4"/><path d="M8 7v10"/><path d="M12 4v16"/><path d="M16 7v10"/><path d="M20 10v4"/></svg>
+          </span>
+        </button>
+        <button type="submit" id="conciergeSend" class="concierge-send hidden" aria-label="Send" title="Send" hidden>
           <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg>
         </button>
       </form>
@@ -560,7 +565,7 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261228p"></script>
+  <script src="app.js?v=20261228r"></script>
   <script>
   // Footer links from the Story / How It Works pages: /#safety opens the Safety sheet, /#privacy and /#terms open those pages.
   (function () {

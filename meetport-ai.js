@@ -9,6 +9,7 @@
   const closeBtn = document.getElementById("conciergeClose");
   const speakToggle = document.getElementById("conciergeSpeakToggle");
   const micBtn = document.getElementById("conciergeMic");
+  const dictateBtn = document.getElementById("conciergeDictate");
   const form = document.getElementById("conciergeForm");
   const input = document.getElementById("conciergeInput");
   const sendBtn = document.getElementById("conciergeSend");
@@ -21,7 +22,8 @@
 
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
   let recognition = null;
-  let listening = false;
+    let voiceMode = "";
+  let voiceSession = 0;
 
   function setStatus(text) { if (statusEl) statusEl.textContent = text || ""; }
 
@@ -38,8 +40,8 @@
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch {}
   }
 
-  function speak(text) {
-    if (!speakOn || !window.speechSynthesis || !text) return;
+  function speak(text, force) {
+    if ((!speakOn && !force) || !window.speechSynthesis || !text) return;
     try {
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
@@ -77,6 +79,7 @@
     document.body.classList.add("concierge-open");
     fab.setAttribute("aria-expanded", "true");
     setStatus("");
+    syncComposer();
     if (!SpeechRec && micBtn) {
       micBtn.title = "Voice not supported here";
       micBtn.disabled = true;
@@ -89,7 +92,8 @@
     panel.classList.add("hidden");
     document.body.classList.remove("concierge-open");
     fab.setAttribute("aria-expanded", "false");
-    stopListening(true);
+    if (voiceMode === "dictate") finishVoice(recognition);
+    else stopListening(true);
     stopSpeaking();
   }
 
@@ -111,11 +115,12 @@
     renderSpeakToggle();
   });
 
-  async function ask(raw) {
+  async function ask(raw, viaVoice) {
     const message = String(raw || "").trim().slice(0, 400);
     if (!message || busy) return;
     busy = true;
-    if (sendBtn) sendBtn.disabled = true;
+    if (micBtn) micBtn.disabled = true;
+    syncComposer();
     stopSpeaking();
     addMsg("user", message);
     const pending = addMsg("bot", "Thinking…", true);
@@ -143,15 +148,19 @@
     history.push({ role: "user", content: message });
     history.push({ role: "assistant", content: reply.slice(0, 400) });
     while (history.length > 4) history.shift();
-    speak(reply);
+    speak(reply, viaVoice === true && !panel.classList.contains("hidden"));
     busy = false;
-    if (sendBtn) sendBtn.disabled = false;
+    if (micBtn) micBtn.disabled = !SpeechRec;
+    syncComposer();
   }
 
   if (form) form.addEventListener("submit", (e) => {
     e.preventDefault();
     const text = input ? input.value : "";
+    if (busy || voiceMode === "talk" || !text.trim()) return;
+    if (voiceMode) abortVoice();
     if (input) input.value = "";
+    syncComposer();
     ask(text);
   });
 
@@ -167,75 +176,160 @@
     });
   });
 
-  function setListening(on) {
-    listening = on;
-    if (!micBtn) return;
-    micBtn.classList.toggle("is-listening", on);
-    micBtn.setAttribute("aria-pressed", on ? "true" : "false");
-    if (SpeechRec) {
-      const label = on ? "Stop listening" : "Speak to MeetPort AI";
-      micBtn.setAttribute("aria-label", label);
-      micBtn.title = label;
+  function syncComposer() {
+    if (!form) return;
+    const hasText = !!(input && input.value.trim());
+    const showSend = voiceMode !== "talk" && (hasText || !SpeechRec || !micBtn);
+    form.classList.toggle("has-text", showSend);
+    if (sendBtn) {
+      sendBtn.hidden = !showSend;
+      sendBtn.classList.toggle("hidden", !showSend);
+      sendBtn.disabled = busy || !hasText;
     }
-    if (!on && statusEl && statusEl.textContent.indexOf("Listening") === 0) setStatus("");
+    if (micBtn) {
+      micBtn.hidden = showSend;
+      micBtn.classList.toggle("hidden", showSend);
+    }
+    if (dictateBtn) dictateBtn.disabled = !SpeechRec || voiceMode === "talk" || busy;
+  }
+
+  function setVoiceState(mode) {
+    voiceMode = mode;
+    [[micBtn, "talk", "Talk to MeetPort AI"], [dictateBtn, "dictate", "Dictate your message"]].forEach(([btn, kind, idle]) => {
+      if (!btn) return;
+      const on = mode === kind;
+      btn.classList.toggle("is-listening", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+      if (SpeechRec) {
+        const label = on ? "Stop listening" : idle;
+        btn.setAttribute("aria-label", label);
+        btn.title = label;
+      }
+    });
+    if (form) form.classList.toggle("is-listening", !!mode);
+    if (!mode && statusEl && statusEl.textContent.indexOf("Listening") === 0) setStatus("");
+    syncComposer();
+  }
+
+  function abortVoice() {
+    voiceSession++;
+    const rec = recognition;
+    recognition = null;
+    if (rec) {
+      rec.onstart = rec.onresult = rec.onerror = rec.onend = null;
+      try { rec.abort(); } catch {}
+    }
+    setVoiceState("");
   }
 
   function stopListening(abort) {
-    if (recognition && listening) {
-      try { abort ? recognition.abort() : recognition.stop(); } catch {}
-    }
-    setListening(false);
+    if (!recognition) { if (voiceMode) setVoiceState(""); return; }
+    if (abort && voiceMode === "talk") { abortVoice(); return; }
+    const session = voiceSession;
+    const rec = recognition;
+    try { rec.stop(); } catch { abortVoice(); return; }
+    // Some browsers never fire onend after stop().
+    setTimeout(() => { if (session === voiceSession && recognition === rec) finishVoice(rec); }, 1500);
   }
 
-  if (micBtn && SpeechRec) {
-    micBtn.addEventListener("click", () => {
-      if (listening) { stopListening(false); return; }
-      if (busy) return;
-      stopSpeaking();
-      try {
-        recognition = new SpeechRec();
-        recognition.lang = navigator.language || "en-US";
-        recognition.interimResults = true;
-        recognition.continuous = false;
-        recognition.maxAlternatives = 1;
-        let finalText = "";
-        recognition.onstart = () => { setListening(true); setStatus("Listening… speak now."); };
-        recognition.onresult = (event) => {
-          let interim = "";
-          for (let i = event.resultIndex; i < event.results.length; i++) {
-            const r = event.results[i];
-            if (r.isFinal) finalText += r[0].transcript;
-            else interim += r[0].transcript;
-          }
-          if (input && (interim || finalText)) input.value = (finalText + interim).trim();
-        };
-        recognition.onerror = (event) => {
-          setListening(false);
-          const err = event && event.error;
-          if (err === "not-allowed" || err === "service-not-allowed") setStatus("Microphone access was blocked. You can type your question below.");
-          else if (err === "no-speech") setStatus("I didn't hear anything. Tap the mic to try again.");
-          else if (err !== "aborted") setStatus("Voice input had a problem. You can type your question below.");
-        };
-        recognition.onend = () => {
-          const wasListening = listening;
-          setListening(false);
-          const text = (finalText || (input ? input.value : "")).trim();
-          if (wasListening || text) setStatus("");
-          if (text) {
-            if (input) input.value = "";
-            ask(text);
-          }
-        };
-        recognition.start();
-      } catch {
-        setListening(false);
-        setStatus("Voice input isn't available right now. You can type your question below.");
+  let finishVoice = () => {};
+
+  function primeSpeech() {
+    try {
+      if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
+        const u = new SpeechSynthesisUtterance(" ");
+        u.volume = 0;
+        window.speechSynthesis.speak(u);
       }
-    });
-  } else if (micBtn) {
-    micBtn.disabled = true;
-    micBtn.title = "Voice not supported here";
+    } catch {}
   }
+
+  function startVoice(mode) {
+    if (!SpeechRec || busy) return;
+    if (voiceMode) {
+      stopListening(voiceMode !== mode);
+      if (voiceMode) return;
+    }
+    stopSpeaking();
+    if (mode === "talk") primeSpeech();
+    const session = ++voiceSession;
+    const prefix = mode === "dictate" && input ? input.value.replace(/\s+$/, "") : "";
+    let finalText = "";
+    let heard = "";
+    let failed = false;
+    let finished = false;
+    try {
+      const rec = new SpeechRec();
+      recognition = rec;
+      rec.lang = navigator.language || "en-US";
+      rec.interimResults = true;
+      rec.continuous = false;
+      rec.maxAlternatives = 1;
+      setVoiceState(mode);
+      setStatus(mode === "talk" ? "Listening… speak your question." : "Listening… dictate your message.");
+      rec.onstart = () => {};
+      rec.onresult = (event) => {
+        if (session !== voiceSession) return;
+        let done = "";
+        let interim = "";
+        for (let i = 0; i < event.results.length; i++) {
+          const r = event.results[i];
+          if (r.isFinal) done += r[0].transcript + " ";
+          else interim += r[0].transcript + " ";
+        }
+        finalText = done.trim();
+        heard = (finalText + " " + interim).trim();
+        if (input) {
+          input.value = (prefix && heard ? prefix + " " + heard : (heard || prefix)).slice(0, 400);
+          input.scrollLeft = input.scrollWidth;
+        }
+        syncComposer();
+      };
+      rec.onerror = (event) => {
+        if (session !== voiceSession) return;
+        const err = event && event.error;
+        failed = true;
+        if (err === "not-allowed" || err === "service-not-allowed") setStatus("Microphone access was blocked. You can type your question instead.");
+        else if (err === "no-speech") setStatus("I didn't hear anything. Tap the button to try again.");
+        else if (err !== "aborted") setStatus("Voice input had a problem. You can type your question instead.");
+        finishVoice(rec);
+      };
+      finishVoice = (target) => {
+        if (finished || target !== rec || session !== voiceSession) return;
+        finished = true;
+        recognition = null;
+        const text = heard.trim();
+        if (mode === "talk" && input) input.value = (failed ? text : "").slice(0, 400);
+        setVoiceState("");
+        if (mode === "talk" && text && !failed) ask(text, true);
+        else if (mode === "dictate" && text && input && !panel.classList.contains("hidden")) {
+          try { input.setSelectionRange(input.value.length, input.value.length); } catch {}
+        }
+      };
+      rec.onend = () => finishVoice(rec);
+      rec.start();
+    } catch {
+      abortVoice();
+      setStatus("Voice input isn't available right now. You can type your question instead.");
+    }
+  }
+
+  [[micBtn, "talk"], [dictateBtn, "dictate"]].forEach(([btn, mode]) => {
+    if (!btn) return;
+    if (!SpeechRec) {
+      btn.disabled = true;
+      btn.title = "Voice not supported here";
+      return;
+    }
+    btn.addEventListener("click", () => startVoice(mode));
+  });
+  if (input) {
+    input.addEventListener("input", () => {
+      if (voiceMode) abortVoice();
+      syncComposer();
+    });
+  }
+  syncComposer();
 
   // Empty match-board "Ask Concierge" button (delegated, since the board re-renders).
   document.addEventListener("click", (e) => {
