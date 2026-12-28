@@ -3378,3 +3378,25 @@ body #conciergeFab.concierge-fab:active { transform: translateX(-50%) translateY
 @media (prefers-reduced-motion: reduce) {
   #conciergeFab .concierge-brand-wrap .concierge-live-dot::after { animation: none; opacity: 0; }
 }
+
+/* Match the header logo to the MeetPort AI button logo (2026-12-28k) */
+body .topbar .brand-logo,
+body:not(.signed-in) .topbar .brand-logo,
+body.signed-in .topbar .brand-logo,
+body.site-page .topbar .brand-logo {
+  height: 50px;
+  width: auto;
+}
+
+/* Keep MeetPort AI visible above the navigation menu on every page (2026-12-28k) */
+body #conciergeFab.concierge-fab { z-index: 1200; }
+body #conciergePanel.concierge-panel { z-index: 1210; }
+/* Signed-in phones keep a smaller header logo so the layover controls still fit. */
+@media (max-width: 520px) {
+  body.signed-in .topbar .brand.brand .brand-logo,
+  body.signed-in .topbar .brand .brand-logo { height: 30px; }
+}
+@media (max-width: 360px) {
+  body.signed-in .topbar .brand.brand .brand-logo,
+  body.signed-in .topbar .brand .brand-logo { height: 26px; }
+}
