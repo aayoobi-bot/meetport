@@ -1284,6 +1284,41 @@ render();
 const API_BASE = "https://api.meetportapp.com";
 const TOKEN_KEY = "meetport_session";
 
+
+const LAYOVER_WINDOW_MINUTES = { short: 90, medium: 180, long: 720 };
+function layoverTimingPayload() {
+  const payload = {};
+  if (state.departureAt) payload.departure_at = state.departureAt;
+  const mins = LAYOVER_WINDOW_MINUTES[state.window];
+  if (mins) payload.layover_minutes = mins;
+  return payload;
+}
+let autoLogoutNoticeShown = false;
+function handleAutoLogout() {
+  if (!state.token && !state.user) return;
+  state.token = null;
+  state.user = null;
+  state.liveLayover = null;
+  state.myLayovers = [];
+  state.hellos = { sent: [], received: [] };
+  state.threadDrafts = {};
+  messagePops.clear();
+  popupSeeded = false;
+  state.threadStatus = {};
+  stopHelloPolling();
+  try { localStorage.removeItem(TOKEN_KEY); } catch {}
+  try { sessionStorage.removeItem(TAB_KEY); } catch {}
+  state.landed = false;
+  document.body.classList.remove("show-how", "signed-in", "booting");
+  matchesLoadedFor = {};
+  if (!autoLogoutNoticeShown) {
+    autoLogoutNoticeShown = true;
+    showShareToast("Your layover ended — you've been signed out and your chats were erased. Safe travels!");
+    setTimeout(() => { autoLogoutNoticeShown = false; }, 6500);
+  }
+  render();
+}
+
 async function api(path, options = {}) {
   const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
   if (state.token) headers.Authorization = "Bearer " + state.token;
@@ -1291,6 +1326,9 @@ async function api(path, options = {}) {
   let data = {};
   try { data = await res.json(); } catch { data = {}; }
   if (!res.ok) {
+    if (res.status === 401 && state.token && !String(path).includes("/api/auth/signout")) {
+      handleAutoLogout();
+    }
     const err = new Error(data.error || "Something went wrong. Please try again.");
     err.status = res.status;
     throw err;
@@ -1586,6 +1624,7 @@ async function goLive() {
         window_type: state.window,
         mode: upcomingMode ? "upcoming" : "live",
         travel_date: upcomingMode ? state.travelDate : undefined,
+        ...(upcomingMode ? {} : layoverTimingPayload()),
       }),
     });
     state.liveLayover = data.layover;
@@ -2096,6 +2135,7 @@ function scheduleLayoverUpdate() {
           window_type: state.window,
           mode: state.mode === "upcoming" ? "upcoming" : "live",
           travel_date: state.mode === "upcoming" ? state.travelDate : undefined,
+          ...(state.mode === "upcoming" ? {} : layoverTimingPayload()),
           }),
       });
       state.liveLayover = data.layover;
