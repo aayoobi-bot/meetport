@@ -40,14 +40,87 @@
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch {}
   }
 
+
+  // Warm, natural voice: prefer the most human-sounding voices installed on the device.
+  let cachedVoice = null;
+  let voicesHooked = false;
+  function spokenText(text) {
+    let t = String(text || "");
+    t = t.replace(/```[\s\S]*?```/g, " ");
+    t = t.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
+    t = t.replace(/[*_#`~>|]+/g, " ");
+    t = t.replace(/^\s*[-•]\s+/gm, "");
+    t = t.replace(/[\p{Extended_Pictographic}\uFE0F\u200D\u20E3]/gu, " ");
+    t = t.replace(/\s*\n\s*/g, ". ").replace(/\.\s*\./g, ".");
+    return t.replace(/\s+/g, " ").trim();
+  }
+  function scoreVoice(v) {
+    const name = String(v.name || "");
+    const lang = String(v.lang || "").replace("_", "-");
+    if (!/^en\b/i.test(lang)) return -1;
+    let score = 10;
+    if (/^en-US/i.test(lang)) score += 6;
+    else if (/^en-(GB|AU|CA|IE)/i.test(lang)) score += 3;
+    if (/premium/i.test(name)) score += 60;
+    if (/enhanced/i.test(name)) score += 50;
+    if (/siri/i.test(name)) score += 55;
+    if (/natural/i.test(name)) score += 45;
+    if (/neural/i.test(name)) score += 40;
+    const preferred = [
+      ["Ava", 30], ["Zoe", 28], ["Samantha", 26], ["Nicky", 24], ["Aaron", 22],
+      ["Google US English", 34], ["Microsoft Aria", 36], ["Microsoft Jenny", 35], ["Microsoft Guy", 33],
+      ["Allison", 18], ["Susan", 16], ["Evan", 15], ["Karen", 12], ["Moira", 12], ["Daniel", 10],
+    ];
+    for (const [n, pts] of preferred) {
+      if (name.toLowerCase().includes(n.toLowerCase())) { score += pts; break; }
+    }
+    if (/compact|espeak|robot/i.test(name)) score -= 30;
+    // Ayoob asked for a friendly woman's voice for MeetPort AI's spoken replies.
+    if (/\b(Aaron|Guy|Daniel|Tom|Evan|Alex|Fred|Oliver|Arthur|Gordon|Rishi|Lee|Nathan|Reed|Rocko|Eddy|Grandpa)\b/i.test(name)) score -= 25;
+    if (/\b(Ava|Zoe|Samantha|Nicky|Allison|Susan|Karen|Moira|Aria|Jenny|Serena|Kate|Stephanie|Fiona|Tessa|Veena|Nicky|Shelley|Flo|Sandy|Female)\b/i.test(name)) score += 12;
+    if (v.localService === false) score += 4;
+    return score;
+  }
+  function pickVoice() {
+    try {
+      const synth = window.speechSynthesis;
+      if (!synth || !synth.getVoices) return null;
+      if (!voicesHooked && "onvoiceschanged" in synth) {
+        voicesHooked = true;
+        synth.addEventListener("voiceschanged", () => { cachedVoice = null; });
+      }
+      if (cachedVoice) return cachedVoice;
+      const voices = synth.getVoices() || [];
+      let best = null;
+      let bestScore = 0;
+      for (const v of voices) {
+        const s = scoreVoice(v);
+        if (s > bestScore) { best = v; bestScore = s; }
+      }
+      cachedVoice = best;
+      return best;
+    } catch { return null; }
+  }
+  function applyVoice(u) {
+    const v = pickVoice();
+    if (v) {
+      u.voice = v;
+      if (v.lang) u.lang = v.lang;
+    } else {
+      u.lang = navigator.language && /^en/i.test(navigator.language) ? navigator.language : "en-US";
+    }
+    u.rate = 1;
+    u.pitch = 1;
+  }
+
   function speak(text, force) {
     if ((!speakOn && !force) || !window.speechSynthesis || !text) return;
     try {
       window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = (navigator.language || "en-US");
-      u.rate = 1;
-      u.pitch = 1;
+      const spoken = spokenText(text);
+      if (!spoken) return;
+      const u = new SpeechSynthesisUtterance(spoken);
+      applyVoice(u);
       window.speechSynthesis.speak(u);
     } catch {}
   }
@@ -517,10 +590,8 @@
     }
     liveSetState("speaking", reply);
     try {
-      const u = new SpeechSynthesisUtterance(reply);
-      u.lang = navigator.language || "en-US";
-      u.rate = 1;
-      u.pitch = 1;
+      const u = new SpeechSynthesisUtterance(spokenText(reply) || reply);
+      applyVoice(u);
       u.onend = done;
       u.onerror = done;
       liveUtterance = u;
