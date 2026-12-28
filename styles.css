@@ -1189,7 +1189,7 @@ body:not(.signed-in) .matches-card { display: none; }
   .setup-modal { border-radius: 20px; padding: 22px; }
 }
 .setup-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 0 2px 14px; }
-.setup-head h2 { margin: 0 0 2px; font-size: 1.2rem; }
+.setup-head h2 { margin: 0 0 2px; font-size: 1.2rem; white-space: nowrap; }
 .setup-close {
   border: none; background: #fff; border: 1px solid var(--border); border-radius: 50%;
   width: 36px; height: 36px; font-size: 1.4rem; line-height: 1; cursor: pointer; color: var(--muted); flex: 0 0 auto;
@@ -2782,7 +2782,7 @@ body:not(.signed-in) .topbar-how:hover { background: #d7f0e1; }
 .setup-modal { padding-top: 0; }
 .setup-head {
   position: sticky; top: 0; z-index: 6;
-  align-items: center;
+  align-items: flex-start;
   margin: 0 -16px 14px; padding: 14px 16px 10px;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
@@ -2794,11 +2794,11 @@ body:not(.signed-in) .topbar-how:hover { background: #d7f0e1; }
 }
 .setup-head-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 .setup-signout {
-  border: 1px solid #c9dcf2; background: var(--accent-soft); color: var(--accent);
+  border: 1px solid #f3c2c2; background: #fdecec; color: #b42318;
   border-radius: 999px; font: inherit; font-weight: 700; font-size: 0.86rem;
   padding: 8px 14px; min-height: 40px; cursor: pointer; white-space: nowrap;
 }
-.setup-signout:hover, .setup-signout:focus-visible { background: #dceafa; border-color: #a9c8ea; outline: none; }
+.setup-signout:hover, .setup-signout:focus-visible { background: #fee2e2; border-color: #fca5a5; outline: none; }
 .setup-modal .chips { gap: 6px; }
 .setup-modal .chip { min-height: 36px; padding: 6px 11px; font-size: 0.82rem; }
 .setup-modal .chip.chip-more {
@@ -2808,17 +2808,36 @@ body:not(.signed-in) .topbar-how:hover { background: #d7f0e1; }
 
 /* Signed-in label beside Sign out */
 .setup-signed-in {
-  color: var(--accent); font-size: 0.8rem; font-weight: 700;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px;
+  display: inline-flex; align-items: center; gap: 6px;
+  background: #e6f6ec; color: #157347; border: 1px solid #bfe6cd; border-radius: 999px;
+  padding: 6px 11px; font-size: 0.8rem; font-weight: 700; line-height: 1.2;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px;
 }
+.setup-signed-in::before { content: "\2713"; flex: 0 0 auto; font-size: 0.8rem; font-weight: 800; line-height: 1; color: #157347; }
 .setup-signed-in.hidden { display: none; }
 .setup-account .signed-in-row { display: none; }
-@media (max-width: 520px) {
-  .setup-head { flex-wrap: wrap; row-gap: 6px; }
-  .setup-head-copy { flex: 1 1 100%; order: 2; }
-  .setup-head-actions { flex: 1 1 100%; order: 1; justify-content: flex-end; }
-  .setup-signed-in { margin-right: auto; max-width: 60%; }
-  .setup-head-copy .muted { margin-bottom: 0; }
+/* Single top header row: title left, Signed in + Sign out + close on the right */
+.setup-head { flex-wrap: nowrap; gap: 8px; }
+.setup-head > div:first-child { flex: 1 1 auto; min-width: 0; }
+.setup-head-actions { flex: 0 0 auto; justify-content: flex-end; margin-top: -2px; }
+.setup-signed-in, .setup-signout, .setup-head .setup-close { flex-shrink: 0; }
+@media (max-width: 480px) {
+  .setup-head { padding: 10px 12px 8px; margin-left: -16px; margin-right: -16px; gap: 6px; }
+  .setup-head h2 { font-size: 1.05rem; }
+  .setup-head .muted { font-size: 0.76rem; }
+  .setup-head-actions { gap: 6px; }
+  .setup-signed-in { padding: 5px 8px; font-size: 0.72rem; max-width: 150px; gap: 4px; }
+  .setup-signed-in::before { font-size: 0.72rem; }
+  .setup-signout { padding: 6px 10px; font-size: 0.76rem; min-height: 34px; }
+  .setup-head .setup-close { width: 34px; height: 34px; font-size: 1.2rem; }
+}
+@media (max-width: 340px) {
+  .setup-head { gap: 4px; padding-left: 10px; padding-right: 10px; }
+  .setup-head-actions { gap: 4px; }
+  .setup-head h2 { font-size: 0.98rem; }
+  .setup-signed-in { max-width: 130px; padding: 4px 6px; font-size: 0.68rem; }
+  .setup-signout { padding: 5px 8px; font-size: 0.72rem; }
+  .setup-head .setup-close { width: 32px; height: 32px; }
 }
 
 /* Edit pop-up: full cobalt-blue coordination */
@@ -2847,3 +2866,4 @@ body:not(.signed-in) .topbar-how:hover { background: #d7f0e1; }
   outline: 3px solid rgba(11, 92, 173, 0.35); outline-offset: 2px;
 }
 .setup-modal .optional-details summary { color: var(--accent); }
+
