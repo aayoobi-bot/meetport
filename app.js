@@ -4001,7 +4001,6 @@ function safetyShieldHtml(userId, name) {
   const closeBtn = document.getElementById("conciergeClose");
   const speakToggle = document.getElementById("conciergeSpeakToggle");
   const micBtn = document.getElementById("conciergeMic");
-  const micLabel = document.getElementById("conciergeMicLabel");
   const form = document.getElementById("conciergeForm");
   const input = document.getElementById("conciergeInput");
   const sendBtn = document.getElementById("conciergeSend");
@@ -4071,7 +4070,7 @@ function safetyShieldHtml(userId, name) {
     fab.setAttribute("aria-expanded", "true");
     setStatus("");
     if (!SpeechRec && micBtn) {
-      micLabel.textContent = "Voice not supported here";
+      micBtn.title = "Voice not supported here";
       micBtn.disabled = true;
       setStatus("Voice input isn't available in this browser. Type your question below.");
     }
@@ -4165,7 +4164,12 @@ function safetyShieldHtml(userId, name) {
     if (!micBtn) return;
     micBtn.classList.toggle("is-listening", on);
     micBtn.setAttribute("aria-pressed", on ? "true" : "false");
-    if (micLabel && SpeechRec) micLabel.textContent = on ? "Listening…" : "Tap to speak";
+    if (SpeechRec) {
+      const label = on ? "Stop listening" : "Speak to MeetPort AI";
+      micBtn.setAttribute("aria-label", label);
+      micBtn.title = label;
+    }
+    if (!on && statusEl && statusEl.textContent.indexOf("Listening") === 0) setStatus("");
   }
 
   function stopListening(abort) {
@@ -4222,7 +4226,7 @@ function safetyShieldHtml(userId, name) {
     });
   } else if (micBtn) {
     micBtn.disabled = true;
-    if (micLabel) micLabel.textContent = "Voice not supported here";
+    micBtn.title = "Voice not supported here";
   }
 
   // Empty match-board "Ask Concierge" button (delegated, since the board re-renders).
