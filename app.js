@@ -3299,7 +3299,13 @@ function setJoinMode(mode) {
 if (els.availabilityToggle) {
   els.availabilityToggle.addEventListener("click", (e) => {
     const btn = e.target.closest(".availability-option");
-    if (!btn) return;
-    setAvailability(btn.dataset.availability);
+    if (btn) {
+      setAvailability(btn.dataset.availability);
+      return;
+    }
+    // Clicks on the track padding still switch status, so the wider control has no dead area.
+    const rect = els.availabilityToggle.getBoundingClientRect();
+    const next = e.clientX < rect.left + rect.width / 2 ? "available" : "busy";
+    setAvailability(next);
   });
 }
