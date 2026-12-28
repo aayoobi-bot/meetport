@@ -26,12 +26,27 @@ body {
   color: var(--text);
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
 }
 
 .container {
   max-width: 880px;
   margin: 0 auto;
   padding: 0 20px;
+}
+
+/* Keep centered containers full width inside the flex column body.
+   Horizontal auto margins would otherwise shrink flex items to their content. */
+body > .container {
+  width: 100%;
+}
+
+main.container {
+  flex: 1 0 auto;
+  width: 100%;
 }
 
 /* Header */
@@ -593,6 +608,9 @@ body {
   color: var(--muted);
   font-size: 0.82rem;
   padding: 8px 20px 36px;
+  margin-top: auto;
+  width: 100%;
+  padding-bottom: max(36px, env(safe-area-inset-bottom));
 }
 
 .footer p { margin: 0; }
@@ -2126,3 +2144,7 @@ body::before {
   .availability-toggle.is-hinting { animation: none; }
   .availability-hint { transition: none; }
 }
+
+/* Flex items contain child margins. The signed-out join card's 26px bottom
+   margin used to collapse into the join section's 28px bottom margin. */
+body:not(.signed-in) .join-card { margin-bottom: 0; }
