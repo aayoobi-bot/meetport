@@ -54,7 +54,7 @@
   </script>
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=20261227s" />
+  <link rel="stylesheet" href="styles.css?v=20261227t" />
 </head>
 <body>
   <script>try{if(localStorage.getItem("meetport_session"))document.body.classList.add("signed-in","booting")}catch(e){}</script>
@@ -72,7 +72,7 @@
           <span class="mode-dot" aria-hidden="true"></span><span id="livePillText">Set your layover</span>
         </button>
         <button type="button" id="shareLayoverBtn" class="btn btn-share hidden" aria-label="Share my layover with fellow travelers">
-          <span aria-hidden="true">&#8599;</span> <span class="share-label">Share</span>
+          <svg class="share-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg> <span class="share-label">Share</span>
         </button>
         <button type="button" class="btn btn-secondary live-edit" id="editSetupBtn">Edit</button>
         <button type="button" class="btn btn-verify-pass hidden" id="verifyPassBtn" aria-label="Verify with boarding pass"><span class="verify-long">Verify with boarding pass</span><span class="verify-short">Verify</span></button>
@@ -371,8 +371,8 @@
       <a href="privacy.html">Privacy</a>
       <a href="terms.html">Terms</a>
       <button type="button" class="link-btn footer-safety" id="safetyNoticeLink">Safety &amp; Liability Notice</button>
-      <button type="button" class="footer-shield-btn" id="footerSafetyShield" aria-haspopup="dialog" aria-label="Safety: report or block a traveler" title="Safety: report or block">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.2 8.4-7 10-3.8-1.6-7-5-7-10V6l7-3z"/></svg>
+      <button type="button" class="footer-shield-btn" id="footerSafetyShield" aria-haspopup="dialog" aria-label="Safety: airport emergency help, report or block a traveler" title="Safety: airport help, report or block">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.2 8.4-7 10-3.8-1.6-7-5-7-10V6l7-3z"/></svg><span class="footer-shield-label">Safety</span>
       </button>
     </nav>
   </footer>
@@ -519,6 +519,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261227r"></script>
+  <script src="app.js?v=20261227t"></script>
 </body>
 </html>

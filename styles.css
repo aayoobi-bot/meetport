@@ -2501,3 +2501,103 @@ body.concierge-open .concierge-fab { visibility: hidden; pointer-events: none; }
 .shield-links a:hover, .shield-links .link-btn:hover { text-decoration: underline; }
 .shield-guidance { margin: 0 0 10px; font-size: 0.9rem; color: var(--text); }
 .shield-guidance + .shield-guidance { color: var(--muted); font-size: 0.84rem; }
+
+/* ==========================================================================
+   Safety pill in the pinned bottom bar + Airport Safety & Emergency (2026-12-27t)
+   ========================================================================== */
+.footer-shield-btn {
+  width: auto;
+  height: 30px;
+  gap: 5px;
+  padding: 0 11px 0 9px;
+  border-radius: 999px;
+  border: 1.5px solid #f59e0b;
+  background: #fef3c7;
+  color: #92400e;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgba(146, 64, 14, 0.14);
+  transition: background 0.15s ease, box-shadow 0.15s ease;
+}
+.footer-shield-btn svg { flex: 0 0 auto; }
+.footer-shield-label { display: inline-block; }
+.footer-shield-btn:hover, .footer-shield-btn:active { background: #fde68a; }
+.footer-shield-btn:hover, .footer-shield-btn:focus-visible { border-color: #d97706; outline: none; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.28); }
+@media (max-width: 340px) {
+  .footer-shield-btn { padding: 0 9px 0 7px; font-size: 0.74rem; }
+}
+
+.airport-help {
+  border: 1px solid #fcd88a;
+  background: #fffbeb;
+  border-radius: 14px;
+  padding: 12px 12px 10px;
+  margin: 0 0 16px;
+}
+.airport-help-title {
+  display: flex; align-items: center; gap: 7px;
+  margin: 0 0 8px;
+  font-size: 0.95rem; font-weight: 750; color: #92400e;
+}
+.airport-help-title svg { flex: 0 0 auto; }
+.airport-help-where { margin: 0 0 8px; font-size: 0.84rem; color: #78350f; }
+.airport-help-actions { display: flex; flex-direction: column; gap: 7px; }
+.airport-help-btn {
+  display: flex; align-items: center; gap: 10px;
+  min-height: 46px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid #e3e7ee;
+  background: #fff;
+  color: var(--text);
+  text-decoration: none;
+  font: inherit;
+}
+.airport-help-btn:hover { border-color: #f59e0b; }
+.airport-help-btn .ah-icon {
+  flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.airport-help-btn .ah-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.airport-help-btn .ah-label { font-size: 0.8rem; color: var(--muted); }
+.airport-help-btn .ah-number { font-size: 1rem; font-weight: 750; letter-spacing: 0.01em; }
+.airport-help-btn.ah-emergency { border-color: #f1b4b4; background: #fff5f5; }
+.airport-help-btn.ah-emergency .ah-icon { background: #fde2e2; color: #b42318; }
+.airport-help-btn.ah-emergency .ah-number { color: #b42318; }
+.airport-help-btn.ah-airport .ah-icon { background: #fef3c7; color: #92400e; }
+.airport-help-btn.ah-airport .ah-number { color: #0b3d73; }
+.airport-help-lookup { display: inline-block; margin: 8px 0 0; font-size: 0.84rem; font-weight: 600; color: var(--accent); text-decoration: none; }
+.airport-help-lookup:hover { text-decoration: underline; }
+.airport-help-note { margin: 8px 0 0; font-size: 0.82rem; color: #78350f; }
+.airport-help-disclaimer { margin: 8px 0 0; font-size: 0.76rem; color: var(--muted); line-height: 1.35; }
+.shield-section-title { margin: 0 0 8px; font-size: 0.9rem; font-weight: 700; color: var(--text); }
+
+/* Top-bar Share: same compact size, soft cobalt pill like the airport pill (2026-12-27t) */
+.live-bar .btn-share {
+  border: 1px solid var(--border);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+  gap: 5px;
+}
+.live-bar .btn-share:hover:not(:disabled) { background: #dceaf8; border-color: #bcd3ec; }
+.btn-share .share-icon { flex: 0 0 auto; display: block; }
+.live-bar .btn-share.copied { background: var(--success-bg); border-color: #bfe6cd; color: var(--success-text, #1d6b3a); }
+
+/* Boarding-pass Verify pill: inviting cobalt tint while unverified; crisp green once verified */
+.btn-verify-pass {
+  background: var(--accent-soft);
+  border-color: #bcd3ec;
+  color: var(--accent);
+  font-weight: 700;
+}
+.btn-verify-pass:hover:not(:disabled) { background: #dceaf8; border-color: var(--accent); }
+.btn-verify-pass.verified,
+.btn-verify-pass.verified:hover:not(:disabled) {
+  background: var(--success-bg);
+  border-color: #bfe6cd;
+  color: var(--success-text, #157347);
+}

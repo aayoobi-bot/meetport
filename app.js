@@ -3764,6 +3764,113 @@ function safetyShieldHtml(userId, name) {
     } catch { return []; }
   }
 
+  // ---- Airport Safety & Emergency (real-world help) ----
+  // Airport authority / police / information numbers below were checked against official
+  // airport, airport-authority, or government directory pages on 2026-12-27.
+  const AIRPORT_HELP = {
+    JFK: { label: "Port Authority Police / JFK", number: "+1 (718) 244-4335", tel: "+17182444335" },
+    EWR: { label: "Port Authority Police / Newark Liberty", number: "+1 (973) 961-6666", tel: "+19739616666" },
+    LGA: { label: "Port Authority Police / LaGuardia", number: "+1 (718) 533-3911", tel: "+17185333911" },
+    IAD: { label: "MWAA Police / Dulles", number: "(703) 572-2400", tel: "+17035722400" },
+    DCA: { label: "MWAA Police / Reagan National", number: "(703) 417-2400", tel: "+17034172400" },
+    BWI: { label: "BWI Airport Police", number: "410-859-7040", tel: "+14108597040" },
+    ATL: { label: "Atlanta Police Airport Precinct", number: "(404) 382-1900", tel: "+14043821900" },
+    ORD: { label: "O'Hare Airport Emergency", number: "(773) 894-9111", tel: "+17738949111" },
+    LAX: { label: "LAX Airport Police Dispatch", number: "(424) 646-7911", tel: "+14246467911" },
+    SFO: { label: "SFO Police (non-emergency)", number: "650-821-7111", tel: "+16508217111" },
+    DFW: { label: "DFW Airport Police", number: "972-973-3210", tel: "+19729733210" },
+    MIA: { label: "Miami-Dade Airport Police / MIA", number: "(305) 876-7373", tel: "+13058767373" },
+    LHR: { label: "Heathrow Contact Centre", number: "0344 335 1801", tel: "+443443351801" },
+    CDG: { label: "Police (Police aux fronti\u00e8res) / Roissy CDG", number: "01 48 62 31 22", tel: "+33148623122" },
+    FRA: { label: "Federal Police (Bundespolizei) / Frankfurt Airport", number: "069 6800-0", tel: "+496968000" },
+    AMS: { label: "Schiphol Contact Center (24/7)", number: "+31 20 794 0800", tel: "+31207940800" },
+    IST: { label: "Istanbul Airport Call Center (24/7)", number: "444 1 442", tel: "4441442" },
+    DXB: { label: "Dubai Airports Emergency Line / DXB", number: "+971 4 504 5000", tel: "+97145045000" },
+    DOH: { label: "Hamad International Airport Police", number: "+974 4010 9666", tel: "+97440109666" },
+    SIN: { label: "Singapore Police \u00b7 Airport Police Division", number: "6546 0000", tel: "+6565460000" },
+    YYZ: { label: "Peel Regional Police / Toronto Pearson", number: "(905) 453-3311", tel: "+19054533311" },
+    SKD: { label: "Samarkand Airport Police Office", number: "+998 (66) 229 11 99", tel: "+998662291199" },
+    TAS: { label: "Uzbekistan Airports 24/7 Call Center", number: "+998 55 501 45 55", tel: "+998555014555" },
+  };
+
+  // Local emergency numbers by country/region, keyed by airport code.
+  const EMERGENCY_911 = ["US", "CA", "MX"];
+  const AIRPORT_COUNTRY = {
+    IAD: "US", JFK: "US", EWR: "US", LGA: "US", DCA: "US", BWI: "US", LAX: "US", ORD: "US", ATL: "US", SFO: "US", MIA: "US", DFW: "US",
+    YYZ: "CA", MEX: "MX",
+    LHR: "GB",
+    CDG: "FR", FRA: "DE", MUC: "DE", AMS: "NL", MAD: "ES", BCN: "ES", FCO: "IT", ZRH: "CH", VIE: "AT", CPH: "DK", ARN: "SE",
+    IST: "TR", TAS: "UZ", SKD: "UZ", ALA: "KZ",
+    DXB: "AE", AUH: "AE", DOH: "QA", SIN: "SG", HKG: "HK",
+    DEL: "IN", BOM: "IN", ICN: "KR",
+    HND: "JP", NRT: "JP",
+    SYD: "AU", MEL: "AU", AKL: "NZ",
+  };
+  const EMERGENCY_BY_COUNTRY = {
+    US: "911", CA: "911", MX: "911",
+    GB: "999", AE: "999", QA: "999", SG: "999", HK: "999",
+    FR: "112", DE: "112", NL: "112", ES: "112", IT: "112", CH: "112", AT: "112", DK: "112", SE: "112",
+    TR: "112", UZ: "112", KZ: "112", IN: "112", KR: "112",
+    JP: "110",
+    AU: "000",
+    NZ: "111",
+  };
+
+  function safetyAirportCode() {
+    const candidates = [];
+    try { if (state.airport && typeof state.airport === "string") candidates.push(state.airport); } catch {}
+    try { if (state.layover && state.layover.airport_code) candidates.push(state.layover.airport_code); } catch {}
+    try { if (state.airportQuery) candidates.push(state.airportQuery); } catch {}
+    try { if (els.airportInput && els.airportInput.value) candidates.push(els.airportInput.value); } catch {}
+    try { if (state.liveLayover && state.liveLayover.airport_code) candidates.push(state.liveLayover.airport_code); } catch {}
+    for (const raw of candidates) {
+      try {
+        const a = resolveAirport(String(raw));
+        if (a && a.code) return String(a.code).toUpperCase();
+      } catch {}
+      const m = String(raw).trim().toUpperCase().match(/^([A-Z]{3})\b/);
+      if (m) return m[1];
+    }
+    return "";
+  }
+
+  const AH_PHONE_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>';
+
+  function airportHelpHtml() {
+    const code = safetyAirportCode();
+    const help = code ? AIRPORT_HELP[code] : null;
+    const country = code ? AIRPORT_COUNTRY[code] : "";
+    const emergency = country ? EMERGENCY_BY_COUNTRY[country] : "";
+    let html = '<section class="airport-help" aria-labelledby="airportHelpTitle">' +
+      '<h3 class="airport-help-title" id="airportHelpTitle">' + SAFETY_SHIELD_SVG + 'Airport Safety &amp; Emergency' + (code ? ' \u00b7 ' + escapeHtml(code) : '') + '</h3>';
+    if (!code) {
+      html += '<p class="airport-help-where">Set your airport to see local emergency and airport help numbers. In an emergency, call your local emergency number or alert the nearest airport security officer.</p>';
+    } else {
+      html += '<div class="airport-help-actions">';
+      if (emergency) {
+        html += '<a class="airport-help-btn ah-emergency" href="tel:' + emergency + '">' +
+          '<span class="ah-icon">' + AH_PHONE_SVG + '</span>' +
+          '<span class="ah-text"><span class="ah-label">Local Emergency</span><span class="ah-number">' + emergency + '</span></span></a>';
+      }
+      if (help) {
+        html += '<a class="airport-help-btn ah-airport" href="tel:' + help.tel + '">' +
+          '<span class="ah-icon">' + AH_PHONE_SVG + '</span>' +
+          '<span class="ah-text"><span class="ah-label">' + escapeHtml(help.label) + '</span><span class="ah-number">' + escapeHtml(help.number) + '</span></span></a>';
+      }
+      html += '</div>';
+      if (!emergency) {
+        html += '<p class="airport-help-where">In an emergency, call your local emergency number or alert the nearest airport security officer.</p>';
+      }
+      if (!help) {
+        html += '<a class="airport-help-lookup" href="https://www.google.com/search?q=' + encodeURIComponent(code + " airport security police phone number") + '" target="_blank" rel="noopener noreferrer">Look up ' + escapeHtml(code) + ' Airport Authority</a>' +
+          '<p class="airport-help-note">You can also alert the nearest uniformed airport staff or security officer.</p>';
+      }
+    }
+    html += '<p class="airport-help-disclaimer">MeetPort does not dispatch emergency services. In an urgent situation, call local emergency services or alert the nearest airport security officer directly.</p>' +
+      '</section>';
+    return html;
+  }
+
   const SHIELD_LINKS =
     '<div class="shield-links">' +
       '<button type="button" class="link-btn" data-shield="notice">Safety &amp; Liability Notice</button>' +
@@ -3776,9 +3883,10 @@ function safetyShieldHtml(userId, name) {
     title.textContent = "Safety";
     const signedIn = !!(state.token && state.user);
     const people = boardTravelers();
-    let html = "";
+    let html = airportHelpHtml();
     if (signedIn && people.length) {
-      html += '<p class="shield-lead">Choose a traveler to report or block.</p>' +
+      html += '<p class="shield-section-title">Report or Block a traveler</p>' +
+        '<p class="shield-lead">Choose a traveler to report or block.</p>' +
         '<div class="shield-people">' +
         people.map((m) =>
           '<button type="button" class="shield-person" data-shield-person="' + escapeHtml(m.userId) + '" data-shield-person-name="' + escapeHtml(m.name || "Traveler") + '">' +
