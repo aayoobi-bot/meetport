@@ -54,7 +54,7 @@
   </script>
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=20261228a" />
+  <link rel="stylesheet" href="styles.css?v=20261228b" />
 </head>
 <body>
   <script>try{if(localStorage.getItem("meetport_session"))document.body.classList.add("signed-in","booting")}catch(e){}</script>
@@ -127,9 +127,27 @@
         <p class="upcoming-note hidden" id="upcomingNote">Arrange a meetup before you fly — you can verify with your boarding pass once you check in.</p>
 
         <div id="bpCamera" class="bp-camera hidden">
-          <video id="bpVideo" playsinline muted autoplay></video>
-          <p class="fine-print" id="bpScanStatus">Point your camera at the barcode on your boarding pass.</p>
-          <button type="button" class="btn btn-secondary bp-big" id="stopScanBtn">Stop</button>
+          <div class="bp-video-wrap">
+            <video id="bpVideo" playsinline muted autoplay></video>
+            <div class="bp-scan-guide" aria-hidden="true">
+              <div class="bp-scan-box">
+                <span class="bp-corner tl"></span>
+                <span class="bp-corner tr"></span>
+                <span class="bp-corner bl"></span>
+                <span class="bp-corner br"></span>
+                <span class="bp-scan-line"></span>
+              </div>
+            </div>
+          </div>
+          <p class="fine-print bp-scan-status" id="bpScanStatus" role="status" aria-live="polite">Point at the barcode — scanning automatically, or tap Take Photo</p>
+          <div class="bp-camera-actions">
+            <button type="button" class="btn btn-primary bp-capture-btn" id="bpCaptureBtn">Take Photo</button>
+            <div class="bp-camera-subactions">
+              <button type="button" class="btn btn-secondary bp-native-cam-btn" id="bpNativeCamBtn">Use Phone Camera</button>
+              <button type="button" class="btn btn-secondary bp-stop-btn" id="stopScanBtn">Close</button>
+            </div>
+          </div>
+          <input type="file" id="passNativeCamInput" accept="image/*" capture="environment" hidden />
         </div>
         <p class="bp-error hidden" id="bpError" role="alert"></p>
 
@@ -411,9 +429,27 @@
       <input type="file" id="verifyFileInput" accept="image/*" hidden />
       <p class="bp-privacy">Scanned 100% on your phone — your confirmation code is never stored or shared.</p>
       <div id="verifyCamera" class="bp-camera hidden">
-        <video id="verifyVideo" playsinline muted autoplay></video>
-        <p class="fine-print" id="verifyScanStatus">Point your camera at the barcode.</p>
-        <button type="button" class="btn btn-secondary" id="verifyStopBtn">Stop</button>
+        <div class="bp-video-wrap">
+          <video id="verifyVideo" playsinline muted autoplay></video>
+          <div class="bp-scan-guide" aria-hidden="true">
+            <div class="bp-scan-box">
+              <span class="bp-corner tl"></span>
+              <span class="bp-corner tr"></span>
+              <span class="bp-corner bl"></span>
+              <span class="bp-corner br"></span>
+              <span class="bp-scan-line"></span>
+            </div>
+          </div>
+        </div>
+        <p class="fine-print bp-scan-status" id="verifyScanStatus" role="status" aria-live="polite">Point at the barcode — scanning automatically, or tap Take Photo</p>
+        <div class="bp-camera-actions">
+          <button type="button" class="btn btn-primary bp-capture-btn" id="verifyCaptureBtn">Take Photo</button>
+          <div class="bp-camera-subactions">
+            <button type="button" class="btn btn-secondary bp-native-cam-btn" id="verifyNativeCamBtn">Use Phone Camera</button>
+            <button type="button" class="btn btn-secondary bp-stop-btn" id="verifyStopBtn">Close</button>
+          </div>
+        </div>
+        <input type="file" id="verifyNativeCamInput" accept="image/*" capture="environment" hidden />
       </div>
       <p class="bp-error hidden" id="verifyError" role="alert"></p>
       <div id="verifyConfirm" class="bp-confirm hidden">
@@ -522,6 +558,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261228a"></script>
+  <script src="app.js?v=20261228b"></script>
 </body>
 </html>
