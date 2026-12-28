@@ -216,6 +216,7 @@ const state = {
   travelDate: "",
   matchFilter: "live", // Step 3 view: "all" | "live" | "upcoming"
   myLayovers: [],
+  availability: "available",
 };
 
 const $ = (id) => document.getElementById(id);
@@ -244,6 +245,7 @@ const els = {
   otherInterestAdd: $("otherInterestAdd"),
   otherInterestStatus: $("otherInterestStatus"),
   matchesHeading: $("matchesHeading"),
+  availabilityToggle: $("availabilityToggle"),
   matchesSub: $("matchesSub"),
   matchesEmpty: $("matchesEmpty"),
   matchesGrid: $("matchesGrid"),
@@ -472,35 +474,40 @@ function initials(name) {
 }
 
 
-const MOOD_ORDER = ["Curious", "Chill", "Thoughtful", "Adventurous"];
-const MOOD_RULES = [
-  ["Curious", ["tech", "ai", "data", "science", "journalism", "design", "startup", "marketing", "sales", "media", "arts", "culture", "entrepreneur"]],
-  ["Chill", ["coffee", "music", "food", "hospitality", "wellness", "lounge", "sport", "family"]],
-  ["Thoughtful", ["policy", "law", "health", "medicine", "finance", "investing", "academia", "education", "research", "books", "writing", "diplomacy", "global affairs", "nonprofit", "leadership", "engineering", "operations", "consulting", "infrastructure", "real estate"]],
-  ["Adventurous", ["travel", "aviation", "outdoor", "photography"]],
-];
-function deriveMood(interests, headline, mode, windowType) {
-  const text = ([]).concat(Array.isArray(interests) ? interests : [], headline || "").join(" ").toLowerCase();
-  const scores = { Curious: 0, Chill: 0, Thoughtful: 0, Adventurous: 0 };
-  MOOD_RULES.forEach(([mood, words]) => {
-    words.forEach((word) => {
-      if (new RegExp("\\b" + word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "s?\\b").test(text)) scores[mood] += 1;
-    });
+
+function currentAvailability() {
+  return state.availability === "busy" ? "busy" : "available";
+}
+
+function renderAvailabilityToggle() {
+  const toggle = els.availabilityToggle;
+  if (!toggle) return;
+  const signedIn = !!state.user && !!state.token;
+  toggle.classList.toggle("hidden", !signedIn);
+  const current = currentAvailability();
+  toggle.querySelectorAll(".availability-option").forEach((btn) => {
+    btn.setAttribute("aria-pressed", String(btn.dataset.availability === current));
   });
-  if (mode === "upcoming") scores.Adventurous += 1;
-  if (windowType === "long") scores.Chill += 1;
-  let best = "Curious";
-  let bestScore = 0;
-  MOOD_ORDER.forEach((mood) => {
-    if (scores[mood] > bestScore) {
-      best = mood;
-      bestScore = scores[mood];
-    }
-  });
-  return best;
+}
+
+async function setAvailability(next) {
+  if (!state.token || (next !== "available" && next !== "busy")) return;
+  const previous = currentAvailability();
+  if (next === previous) return;
+  state.availability = next;
+  renderAvailabilityToggle();
+  try {
+    const data = await api("/api/status", { method: "POST", body: JSON.stringify({ availability: next }) });
+    state.availability = data.availability === "busy" ? "busy" : "available";
+    renderAvailabilityToggle();
+  } catch (e) {
+    state.availability = previous;
+    renderAvailabilityToggle();
+  }
 }
 
 function render() {
+  renderAvailabilityToggle();
   applyLayout();
   const airport = resolveAirport(state.airportQuery);
   const ready = airport && !airport.pending;
@@ -669,7 +676,7 @@ function render() {
           '<div class="match-name">' + escapeHtml(m.name) + statusBadge(m) + travelerBadgeHtml(m.boardingPassVerified, m.plannedTrip) + "</div>" +
           '<div class="match-role">' + escapeHtml(m.role) + (m.org ? " · " + escapeHtml(m.org) : "") + "</div>" +
         "</div>" +
-        '<span class="match-mood">' + escapeHtml(MOOD_ORDER.includes(m.mood) ? m.mood : deriveMood(m.interests, m.role, m.mode, m.windowType)) + '</span>' +
+        '<span class="match-mood' + (m.availability === "busy" ? " is-busy" : "") + '">' + (m.availability === "busy" ? "Busy" : "Available") + '</span>' +
       "</div>" +
       '<div class="match-meta">' +
         "<span>" + (m.displayGate ? "Gate <strong>" + escapeHtml(m.displayGate) + "</strong>" : "Gate not shared") +
@@ -1418,7 +1425,7 @@ function liveToMatch(t, idx) {
     verified: "",
     boardingPassVerified: !!t.boardingPassVerified,
     plannedTrip: !!t.plannedTrip,
-    mood: t.mood || "",
+    availability: t.availability === "busy" ? "busy" : "available",
     windowType: t.window_type || "",
     icebreakers: [
       "Hi " + first + ", I see we're both at " + t.airport_code + " — up for a good conversation before our flights?",
@@ -1502,6 +1509,7 @@ async function signInWithEmail() {
     state.user = data.user;
     state.liveLayover = data.layover || null;
     state.myLayovers = data.layovers || (data.layover ? [data.layover] : []);
+    state.availability = data.availability === "busy" || (data.layover && data.layover.availability === "busy") ? "busy" : "available";
     try { localStorage.setItem(TOKEN_KEY, data.token); } catch {}
     setSigninStatus(state.mode === "upcoming"
       ? "You're signed in. Tap Schedule Layover to connect ahead of time with travelers on your travel date."
@@ -3287,3 +3295,11 @@ function setJoinMode(mode) {
     dateEl.min = iso;
   }
 })();
+
+if (els.availabilityToggle) {
+  els.availabilityToggle.addEventListener("click", (e) => {
+    const btn = e.target.closest(".availability-option");
+    if (!btn) return;
+    setAvailability(btn.dataset.availability);
+  });
+}
