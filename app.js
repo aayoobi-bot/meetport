@@ -3582,7 +3582,15 @@ function safetyShieldHtml(userId, name) {
   });
 
   panel.querySelectorAll("[data-concierge-prompt]").forEach((chip) => {
-    chip.addEventListener("click", () => ask(chip.getAttribute("data-concierge-prompt")));
+    chip.addEventListener("click", () => {
+      let prompt = chip.getAttribute("data-concierge-prompt") || "";
+      // Airport-aware chips: fill [AIRPORT] with the traveler's current airport code at click time.
+      if (prompt.includes("[AIRPORT]")) {
+        const code = conciergeContext().airport;
+        prompt = code ? prompt.replace(/\[AIRPORT\]/g, code) : prompt.replace(/\s*(for|at)\s*\[AIRPORT\]/g, " at my current airport");
+      }
+      ask(prompt);
+    });
   });
 
   function setListening(on) {
