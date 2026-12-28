@@ -2971,3 +2971,28 @@ body:not(.signed-in) .topbar-how:hover { background: #d7f0e1; }
 @media (max-width: 340px) {
   .setup-modal .setup-sub { font-size: 0.76rem; }
 }
+
+/* Header polish (2026-12-28c): logo ~+17%, roomier mobile bar, desktop bar height unchanged */
+body .topbar { padding-top: 6px; padding-bottom: 6px; }
+body:not(.signed-in) .brand-logo,
+body.signed-in .brand-logo { height: clamp(54px, 3.5vw + 12px, 58px); }
+@media (max-width: 640px) {
+  body .topbar, body:not(.signed-in) .topbar { padding-top: 11px; padding-bottom: 11px; }
+  body:not(.signed-in) .brand-logo,
+  body.signed-in .brand-logo { height: clamp(42px, 11.8vw, 46px); }
+}
+@media (max-width: 340px) {
+  body:not(.signed-in) .brand-logo,
+  body.signed-in .brand-logo { height: 37px; }
+}
+/* Tagline: slightly heavier with more breathing room */
+body:not(.signed-in) .hero p {
+  font-weight: 500;
+  letter-spacing: 0.014em;
+  line-height: 1.6;
+  margin-top: 12px;
+}
+@media (max-width: 640px) {
+  body:not(.signed-in) .hero p { margin-top: 10px; }
+}
+
