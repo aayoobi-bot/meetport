@@ -1984,3 +1984,54 @@ body:not(.signed-in) .topbar-how {
   line-height: 1.3;
   color: #9aa3b2;
 }
+
+
+/* Signed-in / chat header logo matches the landing logo (2026-12-27e) */
+body.signed-in .brand { flex-shrink: 0; }
+body.signed-in .brand-logo {
+  flex-shrink: 0;
+  max-width: none;
+  width: auto;
+  height: clamp(46px, 3vw + 10px, 50px);
+}
+@media (max-width: 600px) {
+  body.signed-in .brand-logo { height: clamp(36px, 10.2vw, 40px); }
+}
+@media (max-width: 520px) {
+  body.signed-in .brand-logo { height: clamp(36px, 10.2vw, 40px); }
+}
+@media (max-width: 420px) {
+  body.signed-in .brand-logo { height: clamp(36px, 10.2vw, 40px); }
+}
+@media (max-width: 340px) {
+  body.signed-in .brand-logo { height: 32px; }
+}
+
+/* Large faded MeetPort watermark centered across the viewport (2026-12-27e) */
+body { isolation: isolate; }
+body::before {
+  content: "";
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: min(76vw, 680px);
+  aspect-ratio: 507 / 203;
+  height: auto;
+  transform: translate(-50%, -50%);
+  background: url("meetport-logo.png") center / contain no-repeat;
+  opacity: 0.055;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  z-index: -1;
+}
+
+/* Ultra-subtle MeetPort watermark centered in the chat thread panel */
+.chat-thread {
+  background-image:
+    linear-gradient(rgba(246, 248, 251, 0.955), rgba(246, 248, 251, 0.955)),
+    url("meetport-logo.png");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: auto, min(78%, 420px) auto;
+}
