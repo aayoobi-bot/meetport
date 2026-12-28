@@ -3338,3 +3338,43 @@ body #conciergeFab.concierge-fab:active { transform: translateX(-50%) translateY
 @media (prefers-reduced-motion: reduce) {
   #conciergeFab .concierge-pin-wrap .concierge-live-dot::after { animation: none; opacity: 0; }
 }
+
+/* MeetPort AI: exact header logo plus matching AI, live dot above AI (2026-12-28j) */
+#conciergeFab .concierge-brand-wrap {
+  position: relative;
+  display: inline-flex;
+  background: transparent;
+}
+#conciergeFab .concierge-brand {
+  display: block;
+  height: 50px;
+  width: auto;
+  background: transparent;
+  filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 4px rgba(255, 255, 255, 0.8)) drop-shadow(0 2px 3px rgba(15, 23, 42, 0.22));
+}
+#conciergeFab .concierge-brand-wrap .concierge-live-dot {
+  position: absolute;
+  top: calc(38.9% - 13px);
+  left: 92.63%;
+  right: auto;
+  transform: translateX(-50%);
+  width: 11px;
+  height: 11px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: #22c55e;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 0.5px rgba(21, 115, 71, 0.35), 0 1px 3px rgba(15, 23, 42, 0.22);
+}
+#conciergeFab .concierge-brand-wrap .concierge-live-dot::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(34, 197, 94, 0.45);
+  animation: meetport-ai-live-pulse 2.2s ease-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  #conciergeFab .concierge-brand-wrap .concierge-live-dot::after { animation: none; opacity: 0; }
+}
