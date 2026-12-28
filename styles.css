@@ -2391,3 +2391,87 @@ body.concierge-open .concierge-fab { visibility: hidden; pointer-events: none; }
 .shield-back { margin-top: 6px; }
 .shield-status { margin: 8px 0 0; font-size: 0.84rem; color: #9f2d2d; min-height: 1em; }
 .shield-done { margin: 0 0 14px; font-size: 0.95rem; }
+
+/* ==========================================================================
+   Pinned bottom bar: Privacy / Terms / Safety Notice + safety shield (2026-12-27r)
+   ========================================================================== */
+:root { --footer-h: 46px; }
+.footer {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 850;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 16px;
+  padding: 6px 14px;
+  padding-bottom: calc(6px + env(safe-area-inset-bottom));
+  min-height: 44px;
+  background: rgba(255, 255, 255, 0.94);
+  -webkit-backdrop-filter: saturate(160%) blur(10px);
+  backdrop-filter: saturate(160%) blur(10px);
+  border-top: 1px solid #e3e7ee;
+  box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.05);
+}
+.footer .copyright { margin: 0; font-size: 0.74rem; white-space: nowrap; }
+.footer .footer-links { margin-top: 0; gap: 4px 14px; flex-wrap: nowrap; }
+.footer .footer-links a, .footer .footer-links .link-btn { font-size: 0.78rem; white-space: nowrap; }
+body:not(.signed-in) .footer,
+body:not(.signed-in) .footer .copyright { padding-top: 6px; padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+.footer-shield-btn {
+  flex: 0 0 auto;
+  width: 30px; height: 30px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+  border: 1px solid #d6e3f3;
+  background: var(--accent-soft);
+  color: var(--accent);
+  cursor: pointer;
+  padding: 0;
+}
+.footer-shield-btn:hover, .footer-shield-btn:focus-visible { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgba(11, 92, 173, 0.14); }
+
+/* Keep the last card and page content clear of the pinned bar and the Concierge orb. */
+body { padding-bottom: calc(var(--footer-h) + 78px); }
+main.container { padding-bottom: 8px; }
+
+/* Concierge floats cleanly above the pinned bottom bar. */
+.concierge-fab { bottom: calc(var(--footer-h) + 14px); }
+.concierge-panel {
+  bottom: calc(var(--footer-h) + 14px);
+  max-height: min(72vh, calc(100vh - var(--footer-h) - 28px), 600px);
+  max-height: min(72dvh, calc(100dvh - var(--footer-h) - 28px), 600px);
+}
+body.concierge-open .concierge-fab { visibility: hidden; pointer-events: none; }
+
+@media (max-width: 560px) {
+  .footer .copyright { display: none; }
+  .footer { gap: 4px 10px; padding-left: 10px; padding-right: 10px; }
+  .footer .footer-links { gap: 4px 12px; }
+}
+@media (max-width: 340px) {
+  .footer .footer-links { gap: 4px 8px; }
+  .footer .footer-links a, .footer .footer-links .link-btn { font-size: 0.74rem; }
+}
+
+/* Bottom-bar safety sheet: traveler picker */
+.shield-people { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; max-height: 240px; overflow-y: auto; }
+.shield-person {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; text-align: left;
+  border: 1px solid var(--border); border-radius: 12px;
+  background: #fff; color: var(--text);
+  font: inherit; font-size: 0.92rem; padding: 8px 12px; cursor: pointer;
+}
+.shield-person:hover { border-color: var(--accent); background: var(--accent-soft); }
+.shield-person .avatar { width: 32px; height: 32px; font-size: 0.78rem; }
+.shield-person-name { flex: 1 1 auto; font-weight: 600; }
+.shield-person-go { color: var(--muted); font-size: 1.1rem; }
+.shield-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; margin-top: 12px; font-size: 0.84rem; }
+.shield-links a, .shield-links .link-btn { color: var(--accent); font-weight: 600; text-decoration: none; background: none; border: 0; font-family: inherit; font-size: inherit; cursor: pointer; padding: 0; }
+.shield-links a:hover, .shield-links .link-btn:hover { text-decoration: underline; }
+.shield-guidance { margin: 0 0 10px; font-size: 0.9rem; color: var(--text); }
+.shield-guidance + .shield-guidance { color: var(--muted); font-size: 0.84rem; }

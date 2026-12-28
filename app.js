@@ -3616,6 +3616,7 @@ function safetyShieldHtml(userId, name) {
   const closeBtn = document.getElementById("safetyShieldClose");
   if (!modal || !body) return;
   let target = null; // { id, name }
+  let fromBoard = false;
   let lastFocus = null;
 
   const REASONS = ["Harassment or unsafe behavior", "Solicitation or spam", "Fake profile or underage", "Other"];
@@ -3624,8 +3625,9 @@ function safetyShieldHtml(userId, name) {
     return String((target && target.name) || "traveler").trim().split(/\s+/)[0] || "traveler";
   }
 
-  function open(id, name) {
+  function open(id, name, board) {
     if (!id) return;
+    fromBoard = !!board;
     target = { id: String(id), name: name || "Traveler" };
     lastFocus = document.activeElement;
     renderMenu();
@@ -3653,7 +3655,7 @@ function safetyShieldHtml(userId, name) {
         '<button type="button" class="shield-action" data-shield="report"><strong>Report ' + n + '</strong><span>Tell MeetPort about harassment, spam, or a fake profile.</span></button>' +
       '</div>' +
       '<p class="shield-status" role="status"></p>' +
-      '<div class="modal-actions"><button type="button" class="link-btn" data-shield="close">Cancel</button></div>';
+      '<div class="modal-actions"><button type="button" class="link-btn" data-shield="' + (fromBoard ? "board" : "close") + '">' + (fromBoard ? "Back" : "Cancel") + '</button></div>';
   }
 
   function renderReasons() {
@@ -3681,7 +3683,7 @@ function safetyShieldHtml(userId, name) {
         loadMatches(airport.code);
       }
     } catch {}
-    try { if (typeof loadHellos === "function") pollHellos(true); } catch {}
+    try { pollHellos(true); } catch {}
   }
 
   async function doBlock() {
@@ -3741,6 +3743,79 @@ function safetyShieldHtml(userId, name) {
     else if (what === "menu") renderMenu();
     else if (what === "report") renderReasons();
     else if (what === "block") doBlock();
+    else if (what === "board") renderBoardSheet();
+    else if (what === "notice") {
+      close();
+      try { openSafetyModal(null); } catch {}
+    }
+  });
+
+  function boardTravelers() {
+    try {
+      if (!state.token || !state.user) return [];
+      const airport = resolveAirport(state.airportQuery);
+      if (!airport) return [];
+      const seen = new Set();
+      return getCombinedMatches(airport).filter((m) => {
+        if (!m.live || !m.userId || seen.has(String(m.userId))) return false;
+        seen.add(String(m.userId));
+        return true;
+      });
+    } catch { return []; }
+  }
+
+  const SHIELD_LINKS =
+    '<div class="shield-links">' +
+      '<button type="button" class="link-btn" data-shield="notice">Safety &amp; Liability Notice</button>' +
+      '<a href="mailto:support@meetportapp.com">Email support</a>' +
+    '</div>';
+
+  function renderBoardSheet() {
+    fromBoard = true;
+    target = null;
+    title.textContent = "Safety";
+    const signedIn = !!(state.token && state.user);
+    const people = boardTravelers();
+    let html = "";
+    if (signedIn && people.length) {
+      html += '<p class="shield-lead">Choose a traveler to report or block.</p>' +
+        '<div class="shield-people">' +
+        people.map((m) =>
+          '<button type="button" class="shield-person" data-shield-person="' + escapeHtml(m.userId) + '" data-shield-person-name="' + escapeHtml(m.name || "Traveler") + '">' +
+            '<span class="avatar" aria-hidden="true">' + escapeHtml(initials(m.name || "T")) + '</span>' +
+            '<span class="shield-person-name">' + escapeHtml(m.name || "Traveler") + '</span>' +
+            '<span class="shield-person-go" aria-hidden="true">&#8250;</span>' +
+          '</button>').join("") +
+        '</div>' +
+        '<p class="shield-guidance">You can also use the shield on any traveler card or chat.</p>';
+    } else {
+      html += '<p class="shield-guidance">MeetPort is for adults 18 and over. Meet only in public areas past security, keep an eye on your boarding time, and never share payment or personal details.</p>' +
+        '<p class="shield-guidance">' + (signedIn
+          ? "When travelers appear on your board, you can report or block anyone from here or from the shield on their card."
+          : "Join MeetPort to report or block a traveler. If you ever feel unsafe, contact airport security or local emergency services.") + '</p>';
+    }
+    html += SHIELD_LINKS +
+      '<p class="shield-status" role="status"></p>' +
+      '<div class="modal-actions"><button type="button" class="link-btn" data-shield="close">Close</button></div>';
+    body.innerHTML = html;
+  }
+
+  function openBoardSheet() {
+    lastFocus = document.activeElement;
+    renderBoardSheet();
+    modal.classList.remove("hidden");
+    document.body.classList.add("modal-open");
+    const dialog = modal.querySelector(".modal");
+    if (dialog) setTimeout(() => dialog.focus(), 30);
+  }
+
+  const footerShield = document.getElementById("footerSafetyShield");
+  if (footerShield) footerShield.addEventListener("click", openBoardSheet);
+
+  modal.addEventListener("click", (e) => {
+    const person = e.target.closest("[data-shield-person]");
+    if (!person) return;
+    open(person.getAttribute("data-shield-person"), person.getAttribute("data-shield-person-name"), true);
   });
   if (closeBtn) closeBtn.addEventListener("click", close);
   document.addEventListener("keydown", (e) => {
@@ -3754,4 +3829,18 @@ function safetyShieldHtml(userId, name) {
     e.stopPropagation();
     open(btn.getAttribute("data-safety-user"), btn.getAttribute("data-safety-name"));
   });
+})();
+
+// Keep --footer-h in sync with the pinned bottom bar so the Concierge orb and page padding sit above it.
+(function trackFooterHeight() {
+  const footer = document.querySelector(".footer");
+  if (!footer) return;
+  const update = () => {
+    const h = Math.ceil(footer.getBoundingClientRect().height);
+    if (h > 0) document.documentElement.style.setProperty("--footer-h", h + "px");
+  };
+  update();
+  if (window.ResizeObserver) new ResizeObserver(update).observe(footer);
+  window.addEventListener("resize", update);
+  window.addEventListener("orientationchange", update);
 })();
