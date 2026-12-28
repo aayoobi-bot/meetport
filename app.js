@@ -2582,7 +2582,7 @@ if (els.safetyAgreeBtn) {
   els.safetyAgreeBtn.addEventListener("click", agreeSafety);
   els.safetyCloseBtn.addEventListener("click", closeSafetyModal);
   els.safetyCancelBtn.addEventListener("click", closeSafetyModal);
-  els.safetyNoticeLink.addEventListener("click", () => openSafetyModal(null));
+  if (els.safetyNoticeLink) els.safetyNoticeLink.addEventListener("click", () => openSafetyModal(null));
   els.safetyModal.addEventListener("click", (e) => { if (e.target === els.safetyModal) closeSafetyModal(); });
   document.addEventListener("keydown", (e) => {
     if (els.safetyModal.classList.contains("hidden")) return;

@@ -2707,3 +2707,70 @@ body:not(.signed-in) #bottomJoinBtn:focus-visible {
   outline: 3px solid rgba(11, 92, 173, 0.40);
   outline-offset: 3px;
 }
+
+/* ==========================================================================
+   How it works: compact light-green pill + play icon; footer copyright (2026-12-27v)
+   ========================================================================== */
+button.topbar-how,
+.topbar-how {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 0;
+  padding: 4px 11px 4px 8px;
+  border-radius: 999px;
+  border: 1px solid #bfe6cd;
+  background: #e6f6ec;
+  color: #157347;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.55;
+  white-space: nowrap;
+  box-shadow: none;
+}
+.topbar-how:hover { background: #d7f0e1; }
+.topbar-how .how-play { flex: 0 0 auto; display: block; }
+body:not(.signed-in) .topbar-how {
+  border-color: #bfe6cd;
+  background: #e6f6ec;
+  color: #157347;
+  box-shadow: none;
+}
+body:not(.signed-in) .topbar-how:hover { background: #d7f0e1; }
+@media (max-width: 600px) {
+  button.topbar-how, .topbar-how { min-height: 0; padding: 3px 9px 3px 7px; font-size: 0.74rem; }
+}
+@media (max-width: 380px) {
+  body:not(.signed-in) button.topbar-how { padding: 3px 7px 3px 6px; font-size: 0.7rem; gap: 4px; }
+  .topbar-how .how-play { width: 12px; height: 12px; }
+}
+@media (max-width: 340px) {
+  body:not(.signed-in) button.topbar-how { padding: 2px 6px 2px 5px; font-size: 0.66rem; }
+}
+
+.footer .copyright {
+  display: block;
+  margin: 0;
+  font-size: 0.74rem;
+  white-space: nowrap;
+  color: #5c6a7c;
+}
+.footer {
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: center;
+}
+@media (max-width: 560px) {
+  .footer .copyright { display: block; font-size: 0.7rem; }
+  .footer { gap: 4px 8px; padding-left: 8px; padding-right: 8px; }
+  .footer .footer-links { gap: 4px 10px; }
+}
+@media (max-width: 480px) {
+  .copyright-extra { display: none; }
+}
+@media (max-width: 360px) {
+  .footer .copyright { font-size: 0.66rem; }
+  .footer .footer-links { gap: 4px 8px; }
+  .footer .footer-links a { font-size: 0.7rem; }
+}
