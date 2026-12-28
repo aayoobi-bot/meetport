@@ -2954,7 +2954,10 @@ function loadZxingWasm() {
       document.head.appendChild(el);
     });
   }
-  return zxingWasmPromise;
+  return bpWithTimeout(zxingWasmPromise, 10000).catch((err) => {
+    zxingWasmFailed = true;
+    throw err;
+  });
 }
 
 function loadZxing() {
@@ -2968,14 +2971,14 @@ function loadZxing() {
       document.head.appendChild(el);
     });
   }
-  return zxingPromise;
+  return bpWithTimeout(zxingPromise, 8000);
 }
 
 async function decodeWithNative(canvas) {
   if (!("BarcodeDetector" in window)) return [];
   try {
     const detector = new BarcodeDetector({ formats: BP_FORMATS_NATIVE });
-    const codes = await detector.detect(canvas);
+    const codes = await bpWithTimeout(detector.detect(canvas), 2000, []);
     return (codes || []).map((c) => c && c.rawValue).filter(Boolean);
   } catch {
     return [];
@@ -3168,6 +3171,7 @@ function enhanceForBarcode(src) {
   return out;
 }
 
+let bpTiltIndex = 0;
 async function decodeFrameFast(video) {
   const w = video.videoWidth;
   const h = video.videoHeight;
@@ -3175,7 +3179,7 @@ async function decodeFrameFast(video) {
   // 1. Full frame
   const full = drawToCanvas(video, w, h, 1400);
   const t1 = await decodeCanvas(full);
-  if (t1 && parseBoardingPass(t1)) return t1;
+  if (t1 && parseBoardingPass(t1)) { bpRelease(full); return t1; }
   // 2. Center 72% crop (matches the visual scan guide)
   const cw = Math.round(w * 0.72);
   const ch = Math.round(h * 0.72);
@@ -3183,90 +3187,159 @@ async function decodeFrameFast(video) {
   const cy = Math.round((h - ch) / 2);
   const center = drawRegionToCanvas(video, cx, cy, cw, ch, 1200, 1);
   const t2 = await decodeCanvas(center);
-  if (t2 && parseBoardingPass(t2)) return t2;
+  bpRelease(center);
+  if (t2 && parseBoardingPass(t2)) { bpRelease(full); return t2; }
+  const tilts = [6, -6, 12, -12];
+  const tilted = tiltCanvas(full, tilts[bpTiltIndex++ % tilts.length]);
+  bpRelease(full);
+  const t3 = await decodeCanvas(tilted);
+  bpRelease(tilted);
+  if (t3 && parseBoardingPass(t3)) return t3;
   return "";
 }
 
-async function decodeSourceDeep(source, w, h) {
-  if (!w || !h) return "";
-  let nonBpFallback = "";
-  const tryPass = async (canvas, opts) => {
-    const t = await decodeCanvas(canvas, opts);
-    if (!t) return "";
-    if (parseBoardingPass(t)) return t;
-    if (!nonBpFallback) nonBpFallback = t;
-    return "";
-  };
-  const yieldUi = () => new Promise((r) => setTimeout(r, 0));
-
-  // Regions: full frame, center 70%, lower 55% (paper & Wallet passes put barcodes on the bottom half)
-  const full = drawToCanvas(source, w, h, 2000);
-  const cw = Math.round(w * 0.70), ch = Math.round(h * 0.70);
-  const center = drawRegionToCanvas(source, Math.round((w - cw) / 2), Math.round((h - ch) / 2), cw, ch, 1600, 1);
-  const lh = Math.round(h * 0.55);
-  const lower = drawRegionToCanvas(source, 0, h - lh, w, lh, 1800, 1);
-
-  // Pass 1: Normal full, center, lower
-  for (const c of [full, center, lower]) {
-    const hit = await tryPass(c);
-    if (hit) return hit;
-  }
-  await yieldUi();
-
-  // Pass 2: High-contrast sharpened grayscale on full, center, lower
-  const fullSharp = enhanceForBarcode(full);
-  const centerSharp = enhanceForBarcode(center);
-  const lowerSharp = enhanceForBarcode(lower);
-  for (const c of [fullSharp, centerSharp, lowerSharp]) {
-    const hit = await tryPass(c);
-    if (hit) return hit;
-  }
-  await yieldUi();
-
-  // Pass 3: Explicit 90° and 270° rotated passes (normal + sharpened)
-  for (const deg of [90, 270]) {
-    for (const c of [rotateCanvas(full, deg), rotateCanvas(fullSharp, deg)]) {
-      const hit = await tryPass(c);
-      if (hit) return hit;
-    }
-  }
-  await yieldUi();
-
-  // Pass 4: Upscaled 1.5x sharpened pass on center & lower crops (helps small/blurry PDF417 & Aztec)
-  const centerUp = enhanceForBarcode(drawRegionToCanvas(source, Math.round((w - cw) / 2), Math.round((h - ch) / 2), cw, ch, 2200, 1.5));
-  const lowerUp = enhanceForBarcode(drawRegionToCanvas(source, 0, h - lh, w, lh, 2200, 1.5));
-  for (const c of [centerUp, lowerUp]) {
-    const hit = await tryPass(c, { tryDenoise: true, binarizer: "GlobalHistogram" });
-    if (hit) return hit;
-    const hit2 = await tryPass(c, { tryDenoise: true, binarizer: "LocalAverage" });
-    if (hit2) return hit2;
-  }
-  await yieldUi();
-
-  // Pass 5: Denoised + GlobalHistogram on fullSharp as final sweep
-  const finalHit = await tryPass(fullSharp, { tryDenoise: true, binarizer: "GlobalHistogram" });
-  if (finalHit) return finalHit;
-
-  return nonBpFallback;
+function bpWithTimeout(promise, ms, fallback) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("bp-timeout")), ms);
+    Promise.resolve(promise).then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (err) => { clearTimeout(timer); reject(err); }
+    );
+  }).catch((err) => {
+    if (fallback !== undefined) return fallback;
+    throw err;
+  });
 }
 
-async function decodeImageFile(file) {
+function bpYield() {
+  return new Promise((resolve) => setTimeout(resolve, 16));
+}
+
+function bpRelease(canvas) {
+  if (canvas) { canvas.width = 0; canvas.height = 0; }
+}
+
+function tiltCanvas(src, deg) {
+  const rad = (deg * Math.PI) / 180;
+  const cos = Math.abs(Math.cos(rad));
+  const sin = Math.abs(Math.sin(rad));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.ceil(src.width * cos + src.height * sin);
+  canvas.height = Math.ceil(src.width * sin + src.height * cos);
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  ctx.rotate(rad);
+  ctx.drawImage(src, -src.width / 2, -src.height / 2);
+  return canvas;
+}
+
+async function decodeSourceDeep(source, w, h, budgetMs) {
+  if (!w || !h) return "";
+  const deadline = Date.now() + (budgetMs || 8000);
+  let nonBpFallback = "";
+  const keep = [];
+  const hold = (c) => { keep.push(c); return c; };
+  let done = "";
+  const attempt = async (make, opts, release) => {
+    if (done || Date.now() > deadline) return false;
+    await bpYield();
+    let canvas = null;
+    try {
+      canvas = make();
+      const t = await bpWithTimeout(decodeCanvas(canvas, opts), 6000, "");
+      if (t && parseBoardingPass(t)) { done = t; return true; }
+      if (t && !nonBpFallback) nonBpFallback = t;
+    } catch (err) {
+      // Skip a pass that the device cannot allocate or draw.
+    } finally {
+      if (release !== false && canvas) bpRelease(canvas);
+    }
+    return false;
+  };
+
+  try {
+    const full = hold(drawToCanvas(source, w, h, 1800));
+    await attempt(() => full, null, false);
+    if (done) return done;
+
+    const mid = hold(drawToCanvas(full, full.width, full.height, 1400));
+
+    // Hand-held photos of paper passes are often a few degrees off level, which
+    // PDF417 readers cannot handle on their own.
+    for (const deg of [5, -5, 10, -10, 15, -15]) {
+      if (await attempt(() => tiltCanvas(mid, deg))) return done;
+    }
+
+    const cw = Math.round(w * 0.70), ch = Math.round(h * 0.70);
+    const center = hold(drawRegionToCanvas(source, Math.round((w - cw) / 2), Math.round((h - ch) / 2), cw, ch, 1400, 1));
+    await attempt(() => center, null, false);
+    if (done) return done;
+
+    const lh = Math.round(h * 0.55);
+    const lower = hold(drawRegionToCanvas(source, 0, h - lh, w, lh, 1400, 1));
+    await attempt(() => lower, null, false);
+    if (done) return done;
+
+    if (Date.now() < deadline) {
+      await bpYield();
+      const sharp = hold(enhanceForBarcode(mid));
+      await attempt(() => sharp, null, false);
+      if (done) return done;
+      await attempt(() => sharp, { tryDenoise: true, binarizer: "GlobalHistogram" }, false);
+      if (done) return done;
+    }
+
+    if (await attempt(() => enhanceForBarcode(center))) return done;
+    if (await attempt(() => enhanceForBarcode(lower))) return done;
+
+    for (const deg of [20, -20, 25, -25, 30, -30]) {
+      if (await attempt(() => tiltCanvas(mid, deg))) return done;
+    }
+
+    for (const deg of [7.5, -7.5]) {
+      if (await attempt(() => tiltCanvas(full, deg))) return done;
+    }
+
+    if (Math.max(w, h) > 2000) {
+      // Look for a smaller barcode inside the full-resolution photo.
+      const tw = Math.round(w * 0.6), th = Math.round(h * 0.6);
+      for (const [x, y] of [[0, 0], [w - tw, 0], [0, h - th], [w - tw, h - th]]) {
+        if (await attempt(() => drawRegionToCanvas(source, x, y, tw, th, 1400, 1))) return done;
+      }
+    }
+
+    if (await attempt(() => center, { tryDenoise: true, binarizer: "GlobalHistogram" }, false)) return done;
+
+    if (zxingWasmFailed) {
+      for (const deg of [90, 270]) {
+        if (await attempt(() => rotateCanvas(mid, deg))) return done;
+      }
+    }
+    return nonBpFallback;
+  } finally {
+    keep.forEach(bpRelease);
+  }
+}
+
+async function decodeImageFile(file, budgetMs) {
   const url = URL.createObjectURL(file);
   try {
-    const img = await new Promise((resolve, reject) => {
+    const img = await bpWithTimeout(new Promise((resolve, reject) => {
       const im = new Image();
       im.onload = () => resolve(im);
-      im.onerror = reject;
+      im.onerror = () => reject(new Error("bp-image"));
       im.src = url;
-    });
-    return await decodeSourceDeep(img, img.naturalWidth || img.width, img.naturalHeight || img.height);
+    }), 10000);
+    return await decodeSourceDeep(img, img.naturalWidth || img.width, img.naturalHeight || img.height, budgetMs);
   } finally {
     URL.revokeObjectURL(url);
   }
 }
 
 // ---- UI state ----
-const bpState = { parsed: null, airport: "", stream: null, timer: null, upgrade: false, scanning: false, capturing: false };
+const bpState = { parsed: null, airport: "", stream: null, timer: null, upgrade: false, scanning: false, capturing: false, reading: false, run: 0 };
 
 function bpEls(upgrade) {
   if (upgrade) {
@@ -3290,6 +3363,7 @@ function showBpError(upgrade, msg) {
   if (!e) return;
   e.textContent = msg || "";
   e.classList.toggle("hidden", !msg);
+  if (msg) bpReveal(e);
 }
 
 function setBpStatus(upgrade, msg) {
@@ -3297,7 +3371,15 @@ function setBpStatus(upgrade, msg) {
   if (s) s.textContent = msg || "";
 }
 
+function cancelBpWork() {
+  bpState.run++;
+  bpState.reading = false;
+  setBpBusy(true, false);
+  setBpBusy(false, false);
+}
+
 function stopBpCamera() {
+  if (bpState.capturing || bpState.reading) cancelBpWork();
   bpState.scanning = false;
   bpState.capturing = false;
   clearTimeout(bpState.timer);
@@ -3336,11 +3418,13 @@ function renderBpConfirm(upgrade) {
     });
     ui.airports.appendChild(b);
   });
+  const wasHidden = ui.confirm.classList.contains("hidden");
   ui.confirm.classList.remove("hidden");
+  if (wasHidden) bpReveal(ui.confirm);
 }
 
 const BP_NOT_BOARDING_PASS_MSG = "That barcode isn't an airline boarding pass — point at the PDF417 or Aztec barcode on your boarding pass.";
-const BP_NOT_FOUND_MSG = "Couldn't spot a boarding pass barcode in that image — try holding the camera steady, tapping Use Phone Camera, or uploading a clearer screenshot.";
+const BP_NOT_FOUND_MSG = "We couldn't read a boarding pass barcode in that photo. Try a screenshot of your mobile boarding pass, or take a close, straight, well-lit photo with the barcode filling the frame.";
 
 function handleDecodedText(text, upgrade) {
   const parsed = parseBoardingPass(text);
@@ -3349,8 +3433,14 @@ function handleDecodedText(text, upgrade) {
     return false;
   }
   stopBpCamera();
+  bpState.reading = false;
+  setBpBusy(upgrade, false);
   bpState.parsed = parsed;
   bpState.airport = parsed.airports[0] || "";
+  if (upgrade) {
+    const current = (state.liveLayover && state.liveLayover.airport_code) || ((resolveAirport(state.airportQuery || "") || {}).code) || "";
+    if (current && parsed.airports.includes(current)) bpState.airport = current;
+  }
   if (!upgrade) {
     const typed = document.getElementById("planAirport");
     const resolved = typed && typed.value.trim() ? resolveAirport(typed.value) : null;
@@ -3364,6 +3454,7 @@ function handleDecodedText(text, upgrade) {
 
 async function startBpCamera(upgrade) {
   const ui = bpEls(upgrade);
+  if (bpState.reading) return;
   showBpError(upgrade, "");
   if (ui.confirm) ui.confirm.classList.add("hidden");
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -3391,16 +3482,17 @@ async function startBpCamera(upgrade) {
     bpState.upgrade = upgrade;
     ui.video.srcObject = stream;
     ui.video.setAttribute("playsinline", "true");
-    await ui.video.play().catch(() => {});
-    setBpStatus(upgrade, "Point at the barcode — scanning automatically, or tap Take Photo");
     ui.camera.classList.remove("hidden");
+    await bpWithTimeout(ui.video.play(), 3000, null);
+    setBpStatus(upgrade, BP_IDLE_STATUS);
+    bpReveal(ui.camera);
     const tick = async () => {
-      if (!bpState.scanning) return;
+      if (!bpState.scanning || bpState.stream !== stream) return;
       if (!bpState.capturing && ui.video.videoWidth) {
-        const text = await decodeFrameFast(ui.video);
-        if (bpState.scanning && !bpState.capturing && text && handleDecodedText(text, upgrade)) return;
+        const text = await decodeFrameFast(ui.video).catch(() => "");
+        if (bpState.stream === stream && bpState.scanning && !bpState.capturing && text && handleDecodedText(text, upgrade)) return;
       }
-      if (bpState.scanning) bpState.timer = setTimeout(tick, 380);
+      if (bpState.scanning && bpState.stream === stream) bpState.timer = setTimeout(tick, 380);
     };
     bpState.timer = setTimeout(tick, 450);
   } catch {
@@ -3408,52 +3500,99 @@ async function startBpCamera(upgrade) {
   }
 }
 
+const BP_IDLE_STATUS = "Point at the barcode — scanning automatically, or tap Take Photo";
+
+function setBpBusy(upgrade, busy) {
+  const el = $(upgrade ? "verifyReading" : "bpReading");
+  if (el) {
+    el.classList.toggle("hidden", !busy);
+    if (busy) bpReveal(el);
+  }
+  const ids = upgrade ? ["verifyScanBtn", "verifyUploadBtn"] : ["scanPassBtn", "uploadPassBtn"];
+  ids.forEach((id) => { const b = $(id); if (b) b.disabled = busy; });
+}
+
+function bpReveal(el) {
+  if (!el || typeof el.scrollIntoView !== "function") return;
+  requestAnimationFrame(() => {
+    try { el.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch { el.scrollIntoView(); }
+  });
+}
+
 async function captureBpPhoto(upgrade) {
   const ui = bpEls(upgrade);
-  if (bpState.capturing || !bpState.stream) return;
+  if (bpState.capturing || bpState.reading || !bpState.stream) return;
+  const run = ++bpState.run;
   bpState.capturing = true;
   showBpError(upgrade, "");
   if (ui.capture) { ui.capture.disabled = true; ui.capture.textContent = "Reading boarding pass…"; }
   setBpStatus(upgrade, "Reading boarding pass…");
+  let frame = null;
   try {
-    let text = "";
-    const track = bpState.stream.getVideoTracks && bpState.stream.getVideoTracks()[0];
-    if (track && typeof window.ImageCapture === "function") {
-      try {
-        const ic = new window.ImageCapture(track);
-        const blob = await ic.takePhoto();
-        if (blob) text = await decodeImageFile(blob);
-      } catch {}
+    // Freeze the current frame right away so later processing sees what was framed.
+    if (ui.video && ui.video.videoWidth) frame = drawToCanvas(ui.video, ui.video.videoWidth, ui.video.videoHeight, 1920);
+    await bpYield();
+    let text = frame ? (await decodeCanvas(frame)) : "";
+    if (run !== bpState.run) return;
+    const track = bpState.stream && bpState.stream.getVideoTracks && bpState.stream.getVideoTracks()[0];
+    let still = null;
+    if (!parseBoardingPass(text) && track && typeof window.ImageCapture === "function") {
+      try { still = await bpWithTimeout(new window.ImageCapture(track).takePhoto(), 2500, null); } catch {}
     }
-    if ((!text || !parseBoardingPass(text)) && ui.video && ui.video.videoWidth) {
-      const frameText = await decodeSourceDeep(ui.video, ui.video.videoWidth, ui.video.videoHeight);
-      if (frameText && (parseBoardingPass(frameText) || !text)) text = frameText;
+    if (run !== bpState.run) return;
+    if (!parseBoardingPass(text)) {
+      let more = "";
+      if (still) {
+        try { more = await decodeImageFile(still, 7000); } catch { still = null; }
+      }
+      if (!still && frame && run === bpState.run) more = await decodeSourceDeep(frame, frame.width, frame.height, 7000);
+      if (more && (parseBoardingPass(more) || !text)) text = more;
     }
-    if (text && handleDecodedText(text, upgrade)) return;
+    if (run !== bpState.run) return;
+    if (text && parseBoardingPass(text) && handleDecodedText(text, upgrade)) return;
+    setBpStatus(upgrade, "Couldn't read that photo. Move closer to the barcode and tap Take Photo again.");
     showBpError(upgrade, text ? BP_NOT_BOARDING_PASS_MSG : BP_NOT_FOUND_MSG);
-    setBpStatus(upgrade, "Try moving closer or tapping Use Phone Camera");
   } catch {
-    showBpError(upgrade, BP_NOT_FOUND_MSG);
-    setBpStatus(upgrade, "Try moving closer or tapping Use Phone Camera");
+    if (run === bpState.run) {
+      setBpStatus(upgrade, "Couldn't read that photo. Move closer to the barcode and tap Take Photo again.");
+      showBpError(upgrade, BP_NOT_FOUND_MSG);
+    }
   } finally {
-    bpState.capturing = false;
-    if (ui.capture) { ui.capture.disabled = false; ui.capture.textContent = "Take Photo"; }
+    if (frame) bpRelease(frame);
+    if (run === bpState.run) {
+      bpState.capturing = false;
+      if (ui.capture) { ui.capture.disabled = false; ui.capture.textContent = "Take Photo"; }
+    }
   }
 }
 
 async function handlePassFile(file, upgrade) {
   if (!file) return;
+  if (bpState.reading) return;
+  stopBpCamera();
+  const run = ++bpState.run;
+  const ui = bpEls(upgrade);
+  bpState.reading = true;
+  bpState.parsed = null;
+  if (ui.confirm) ui.confirm.classList.add("hidden");
   showBpError(upgrade, "");
-  setBpStatus(upgrade, "Reading boarding pass…");
+  setBpBusy(upgrade, true);
   try {
+    await bpYield();
     const text = await decodeImageFile(file);
-    if (!text || !handleDecodedText(text, upgrade)) {
-      if (!text) showBpError(upgrade, BP_NOT_FOUND_MSG);
-    }
-  } catch {
-    showBpError(upgrade, BP_NOT_FOUND_MSG);
+    if (run !== bpState.run) return;
+    setBpBusy(upgrade, false);
+    handleDecodedText(text, upgrade);
+  } catch (err) {
+    if (run !== bpState.run) return;
+    setBpBusy(upgrade, false);
+    showBpError(upgrade, "We couldn't open that photo. Please choose a screenshot or a JPEG/PNG image of your boarding pass.");
   } finally {
-    if (bpState.scanning) setBpStatus(upgrade, "Point at the barcode — scanning automatically, or tap Take Photo");
+    setBpStatus(upgrade, BP_IDLE_STATUS);
+    if (run === bpState.run) {
+      bpState.reading = false;
+      setBpBusy(upgrade, false);
+    }
   }
 }
 
@@ -3481,10 +3620,17 @@ async function joinWithBoardingPass(upgrade) {
   let mode = "live";
   if (!upgrade && p.flightDate && p.flightDate > today) mode = "upcoming";
   if (upgrade) mode = "live";
-  if (ui.join) { ui.join.disabled = true; ui.join.textContent = "Joining…"; }
+  if (ui.join) {
+    if (ui.join.disabled) return;
+    ui.join.disabled = true; ui.join.textContent = upgrade ? "Verifying…" : "Joining…";
+  }
+  showBpError(upgrade, "");
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = setTimeout(() => { if (controller) controller.abort(); }, 15000);
   try {
     const data = await api("/api/auth/boarding-pass", {
       method: "POST",
+      signal: controller ? controller.signal : undefined,
       body: JSON.stringify({
         name: (upgrade ? p.name : (($("bpName") && $("bpName").value.trim()) || preferredJoinName() || p.name)),
         airport: bpState.airport,
@@ -3496,6 +3642,7 @@ async function joinWithBoardingPass(upgrade) {
         ageConfirmed: true,
       }),
     });
+    clearTimeout(timer);
     applySignedInSession(data);
     state.airportQuery = bpState.airport;
     if (els.airportInput) els.airportInput.value = bpState.airport;
@@ -3506,12 +3653,14 @@ async function joinWithBoardingPass(upgrade) {
     if (mode === "upcoming" && p.flightDate) state.travelDate = p.flightDate;
     stopBpCamera();
     closeVerifyModal();
-    await refreshMe();
+    await bpWithTimeout(refreshMe(), 10000, null);
     state.activeTab = "matches";
     render();
   } catch (e) {
-    showBpError(upgrade, e.message || "Couldn't join right now. Please try again.");
+    const msg = e && e.name === "AbortError" ? "This is taking longer than expected. Check your connection and try again." : (e && e.message);
+    showBpError(upgrade, msg || "Couldn't join right now. Please try again.");
   } finally {
+    clearTimeout(timer);
     if (ui.join) {
       ui.join.disabled = false;
       ui.join.textContent = upgrade ? "Verify & Go Live" : "Join";
@@ -3522,6 +3671,9 @@ async function joinWithBoardingPass(upgrade) {
 function openVerifyModal() {
   const m = $("verifyModal");
   if (!m) return;
+  cancelBpWork();
+  bpState.parsed = null;
+  loadZxingWasm().catch(() => {});
   m.classList.remove("hidden");
   showBpError(true, "");
   const c = $("verifyConfirm");
@@ -3529,6 +3681,7 @@ function openVerifyModal() {
 }
 
 function closeVerifyModal() {
+  cancelBpWork();
   stopBpCamera();
   const m = $("verifyModal");
   if (m) m.classList.add("hidden");

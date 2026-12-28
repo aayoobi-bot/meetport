@@ -3661,3 +3661,22 @@ body.signed-in .topbar #liveBar.live-bar > #verifyPassBtn:hover:not(:disabled) {
 @media (min-width: 761px) {
   body.signed-in .topbar #liveBar.live-bar > #editSetupBtn { min-width: 76px; }
 }
+
+/* Boarding pass reading progress (2026-12-28n) */
+.bp-reading {
+  display: flex; align-items: center; gap: 10px;
+  margin: 12px 0 0; padding: 12px 14px;
+  border-radius: 12px; background: var(--accent-soft); color: #021c47;
+  font-size: 0.92rem; font-weight: 600; line-height: 1.35;
+}
+.bp-spinner {
+  flex: 0 0 18px; width: 18px; height: 18px; border-radius: 50%;
+  border: 2.5px solid rgba(11, 92, 173, 0.22); border-top-color: #0b5cad;
+  animation: bpSpin 0.8s linear infinite;
+}
+@keyframes bpSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .bp-spinner { animation-duration: 2.4s; } }
+body .bp-error {
+  margin-top: 12px; padding: 10px 14px; border-radius: 12px;
+  background: #fef3f2; border: 1px solid #fbd5d1; line-height: 1.4;
+}
