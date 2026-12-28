@@ -3400,3 +3400,89 @@ body #conciergePanel.concierge-panel { z-index: 1210; }
   body.signed-in .topbar .brand.brand .brand-logo,
   body.signed-in .topbar .brand .brand-logo { height: 26px; }
 }
+
+/* Stronger header logo and hamburger menu (2026-12-28l) */
+body .topbar .brand.brand .brand-logo,
+body:not(.signed-in) .topbar .brand.brand .brand-logo,
+body.signed-in .topbar .brand.brand .brand-logo,
+body.site-page .topbar .brand.brand .brand-logo {
+  height: 64px;
+  width: auto;
+  max-width: none;
+  flex-shrink: 0;
+  opacity: 1;
+  filter: contrast(1.1) saturate(1.15);
+}
+
+body .topbar #siteMenuBtn.menu-btn,
+body.signed-in .topbar #siteMenuBtn.menu-btn {
+  align-self: center;
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  border: 1.5px solid #021c47;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #021c47;
+  opacity: 1;
+  box-shadow: 0 1px 3px rgba(2, 28, 71, 0.14);
+}
+body .topbar #siteMenuBtn.menu-btn:hover,
+body .topbar #siteMenuBtn.menu-btn[aria-expanded="true"] {
+  background: #eaf1fb;
+  border-color: #021c47;
+}
+body .topbar #siteMenuBtn .menu-bars {
+  width: 26px;
+  height: 21px;
+}
+body .topbar #siteMenuBtn .menu-bars span {
+  height: 3px;
+  flex: 0 0 3px;
+  border-radius: 3px;
+  background: #021c47;
+}
+body .topbar #siteMenuBtn[aria-expanded="true"] .menu-bars span:nth-child(1) {
+  transform: translateY(9px) rotate(45deg);
+}
+body .topbar #siteMenuBtn[aria-expanded="true"] .menu-bars span:nth-child(3) {
+  transform: translateY(-9px) rotate(-45deg);
+}
+
+/* Signed-in narrow screens: keep the full-size logo and place layover controls below it. */
+@media (max-width: 760px) {
+  body.signed-in .topbar .topbar-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+  }
+  body.signed-in .topbar #siteMenuBtn.menu-btn {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+    margin-right: 0;
+  }
+  body.signed-in .topbar .brand {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: center;
+  }
+  body.signed-in .topbar .live-bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+    margin: 0;
+    justify-content: center;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  body.signed-in .topbar .live-pill {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: none;
+  }
+  body.signed-in .topbar .live-bar > :not(.live-pill) {
+    flex-shrink: 0;
+  }
+}
