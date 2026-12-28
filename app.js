@@ -1500,7 +1500,10 @@ function scheduleMatchesLoad(code) {
   matchesTimer = setTimeout(() => loadMatches(code), 350);
 }
 
+let matchesRefreshInFlight = false;
 async function loadMatches(code) {
+  if (matchesRefreshInFlight) return;
+  matchesRefreshInFlight = true;
   matchesLoadedFor[matchesKey(code)] = Date.now();
   try {
     let q = "/api/matches?airport=" + encodeURIComponent(code) + "&mode=all";
@@ -1512,8 +1515,20 @@ async function loadMatches(code) {
     if (airport && airport.code === code) render();
   } catch {
     // Keep the sample travelers if the live list can't be reached.
+  } finally {
+    matchesRefreshInFlight = false;
   }
 }
+
+const MATCHES_REFRESH_MS = 15000;
+setInterval(() => {
+  if (document.visibilityState !== "visible") return;
+  if (!state.token || !state.user) return;
+  if (state.activeTab !== "matches") return;
+  const airport = resolveAirport(state.airportQuery);
+  if (!airport) return;
+  loadMatches(airport.code);
+}, MATCHES_REFRESH_MS);
 
 async function signInWithEmail() {
   if (!state.user && !requireAge()) {
