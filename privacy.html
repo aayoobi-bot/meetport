@@ -27,7 +27,7 @@
 
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=20270102g" />
+  <link rel="stylesheet" href="styles.css?v=20270102h" />
 </head>
 <body>
   <header class="topbar">
@@ -79,7 +79,7 @@
       <a class="footer-support" href="mailto:support@meetportapp.com" aria-label="Support: email support@meetportapp.com">Support</a>
     </nav>
   </footer>
-  <script src="site-menu.js?v=20270102g"></script>
+  <script src="site-menu.js?v=20270102h"></script>
   <!-- MeetPort AI: floating bottom-center button + compact voice/text panel -->
   <button type="button" id="conciergeFab" class="concierge-fab" aria-haspopup="dialog" aria-expanded="false" aria-controls="conciergePanel" aria-label="MeetPort AI" title="MeetPort AI">
     <span class="fab-pin-wrap" aria-hidden="true">
@@ -100,6 +100,7 @@
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/></svg>
         <select id="conciergeLang" class="concierge-lang-select" aria-label="MeetPort AI language"><option value="auto">Auto</option><option value="en-US">English</option><option value="es-ES">Español</option><option value="fr-FR">Français</option><option value="pt-BR">Português</option><option value="de-DE">Deutsch</option><option value="it-IT">Italiano</option><option value="ar-SA">العربية</option><option value="tr-TR">Türkçe</option><option value="ru-RU">Русский</option><option value="uz-UZ">Oʻzbekcha</option><option value="zh-CN">中文</option><option value="ja-JP">日本語</option><option value="ko-KR">한국어</option><option value="hi-IN">हिन्दी</option></select>
       </label>
+      <button type="button" id="conciergeVoiceOnly" class="concierge-voiceonly" aria-label="Voice only" title="Back to voice only">Voice only</button>
       <button type="button" id="conciergeClose" class="concierge-close" aria-label="Close MeetPort AI">&times;</button>
     </header>
     <div id="conciergeLog" class="concierge-log" role="log" aria-live="polite" aria-relevant="additions">
@@ -150,6 +151,12 @@
           </span>
           <span class="live-mute-label">Mute Mic</span>
         </button>
+        <button type="button" id="conciergeShowText" class="live-control live-showtext" aria-pressed="false" aria-label="Show text" title="Show the written conversation">
+          <span class="live-control-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8"/><path d="M8 12h5"/></svg>
+          </span>
+          <span>Show text</span>
+        </button>
         <button type="button" id="conciergeLiveEnd" class="live-control live-end" aria-label="End live voice conversation">
           <span class="live-control-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
@@ -160,6 +167,6 @@
     </div>
   </section>
 
-  <script src="/meetport-ai.js?v=20270102g"></script>
+  <script src="/meetport-ai.js?v=20270102h"></script>
 </body>
 </html>

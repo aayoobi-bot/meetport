@@ -4581,3 +4581,38 @@ body.signed-in #matchesHead .join-alert-header { display: flex; width: fit-conte
   top: auto;
   bottom: calc(var(--footer-h, 76px) + 16px + env(safe-area-inset-bottom, 0px));
 }
+
+/* ==========================================================================
+   MeetPort AI — voice-first view (no transcript or text box while talking)
+   ========================================================================== */
+#conciergePanel.voice-only .concierge-log,
+#conciergePanel.voice-only .concierge-chips,
+#conciergePanel.voice-only .concierge-composer,
+#conciergePanel.voice-only .concierge-status,
+#conciergePanel .live-caption { display: none !important; }
+#conciergePanel.voice-only .concierge-speak { display: none; }
+#conciergePanel.voice-only { min-height: min(500px, calc(100dvh - var(--footer-h, 60px) - 28px)); }
+#conciergePanel .concierge-voiceonly {
+  border: 1px solid rgba(2, 28, 71, 0.18);
+  background: #ffffff;
+  color: #021c47;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+#conciergePanel .concierge-voiceonly[hidden] { display: none !important; }
+#conciergePanel .concierge-voiceonly:hover { background: #f1f5fb; }
+#conciergePanel .concierge-voiceonly:focus-visible { outline: 3px solid rgba(21, 111, 209, 0.55); outline-offset: 2px; }
+.concierge-live .live-showtext .live-control-icon { background: #ffffff; color: #021c47; }
+.concierge-live .live-controls { gap: 18px; }
+.concierge-live[data-state="idle"] .live-ring { animation: none; opacity: 0.3; transform: scale(0.95); }
+.concierge-live[data-state="idle"] .live-status { color: #3b475c; }
+#conciergePanel.text-open .concierge-log { min-height: 160px; }
+@media (max-width: 380px) {
+  .concierge-live .live-controls { gap: 10px; }
+  .concierge-live .live-control { font-size: 0.78rem; }
+}

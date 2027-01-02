@@ -491,18 +491,72 @@
     return { airport, gate, mode };
   }
 
+  function applyView() {
+    const voice = voiceFirst;
+    panel.classList.toggle("voice-only", voice);
+    panel.classList.toggle("text-open", !voice);
+    if (voiceOnlyBtn) voiceOnlyBtn.hidden = voice;
+    if (showTextBtn) showTextBtn.setAttribute("aria-pressed", voice ? "false" : "true");
+    if (live) {
+      const showLive = voice;
+      live.classList.toggle("hidden", !showLive);
+      if (showLive) {
+        const head = panel.querySelector(".concierge-head");
+        if (head) live.style.setProperty("--live-top", head.offsetHeight + "px");
+        if (!liveOn) liveIdle();
+      }
+      panel.classList.toggle("is-live", showLive);
+      setLiveBackground(showLive);
+    }
+    if (!voice) log.scrollTop = log.scrollHeight;
+    syncComposer();
+  }
+
+  function liveIdle() {
+    if (!live || liveOn) return;
+    liveState = "idle";
+    live.setAttribute("data-state", "idle");
+    live.classList.remove("is-muted");
+    if (liveStatus) liveStatus.textContent = SpeechRec ? "Tap mic to talk" : "Voice isn't available here. Tap Show text to type.";
+    liveSetCaption("");
+    if (liveMute) {
+      liveMuted = false;
+      liveMute.setAttribute("aria-pressed", "false");
+    }
+  }
+
+  function setTextVisible(show) {
+    voiceFirst = !show;
+    applyView();
+  }
+
+  function wantsTextPhrase(text) {
+    const raw = String(text || "");
+    const m = " " + raw.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\p{L}\p{N}']+/gu, " ").trim() + " ";
+    const textWord = /\b(text|texto|texte|testo|tekst|metin|metni)\b|текстом|текст|文字|テキスト|텍스트|نص|टेक्स्ट/;
+    const action = /\b(share|send|show|write|give|put|see|read|display|type|want|please|comparte\w*|muestra\w*|envia\w*|manda\w*|escribe\w*|partage\w*|montre\w*|envoie\w*|zeig\w*|schreib\w*|mostra\w*|scrivi\w*|goster\w*|yaz\w*)\b|покажи|пришли|напиши|отправь|显示|見せて|보여/;
+    if (textWord.test(m) && action.test(m)) return true;
+    if (textWord.test(raw) && action.test(raw)) return true;
+    if (/\b(write|jot|note) (that|it|this|them) down\b|\bwrite down\b|\btext me\b|\btext please\b|\bin writing\b|\bpor escrito\b|\bpar ecrit\b|\bschriftlich\b/.test(m)) return true;
+    return false;
+  }
+
   function openPanel() {
     panel.classList.remove("hidden");
     document.body.classList.add("concierge-open");
     fab.setAttribute("aria-expanded", "true");
     setStatus("");
     syncComposer();
-    if (!SpeechRec && micBtn) {
-      micBtn.title = "Voice not supported here";
-      micBtn.disabled = true;
+    if (!SpeechRec) {
+      if (micBtn) {
+        micBtn.title = "Voice not supported here";
+        micBtn.disabled = true;
+      }
       setStatus("Voice input isn't available in this browser. Type your question below.");
     }
-    setTimeout(() => { if (!liveOn && input && window.matchMedia && window.matchMedia("(min-width: 768px)").matches) input.focus(); }, 60);
+    applyView();
+    if (SpeechRec && voiceFirst && live && !liveOn && !busy) startLive();
+    setTimeout(() => { if (!voiceFirst && !liveOn && input && window.matchMedia && window.matchMedia("(min-width: 768px)").matches) input.focus(); }, 60);
   }
 
   function closePanel() {
@@ -565,6 +619,7 @@
     payload.lang = requestLang();
     let reply = "";
     let replyLang = "";
+    let serverShowText = false;
     try {
       const res = await fetch(API_BASE + "/api/concierge", {
         method: "POST",
@@ -577,6 +632,7 @@
       if (res.ok && data && typeof data.reply === "string" && data.reply.trim()) {
         reply = data.reply.trim();
         if (typeof data.replyLang === "string") replyLang = supportedLang(data.replyLang);
+        serverShowText = data.showText === true;
       }
       else if (data && data.error) reply = data.error;
     } catch {}
@@ -588,6 +644,8 @@
       botEl.lang = lastReplyLang;
       botEl.dir = langBase(lastReplyLang) === "ar" ? "rtl" : "ltr";
     }
+    lastBotReply = reply;
+    if (serverShowText || wantsTextPhrase(message)) setTextVisible(true);
     history.push({ role: "user", content: message });
     history.push({ role: "assistant", content: reply.slice(0, 400) });
     while (history.length > 4) history.shift();
@@ -756,7 +814,11 @@
         setVoiceState("");
         if (mode === "talk" && text && !failed) ask(text, true);
         else if (mode === "dictate" && text && input && !panel.classList.contains("hidden")) {
-          try { input.setSelectionRange(input.value.length, input.value.length); } catch {}
+          // Auto-send once the traveler finishes speaking, so nothing sits in the box.
+          const full = input.value.trim();
+          input.value = "";
+          syncComposer();
+          if (full && !failed) ask(full, true);
         }
       };
       rec.onend = () => finishVoice(rec);
@@ -775,7 +837,7 @@
       return;
     }
     btn.addEventListener("click", () => {
-      if (mode === "talk" && live) startLive();
+      if (mode === "talk" && live && voiceFirst) startLive();
       else startVoice(mode);
     });
   });
@@ -806,9 +868,13 @@
   let liveKeepAlive = null;
   let liveCancelSpeech = null;
   let liveSpeechSuppressedTurn = -1;
+  const showTextBtn = document.getElementById("conciergeShowText");
+  const voiceOnlyBtn = document.getElementById("conciergeVoiceOnly");
+  let voiceFirst = true; // voice-only view (no transcript, no text box) unless the traveler asks for text
+  let lastBotReply = "";
 
   function liveClearTimer() { clearTimeout(liveTimer); liveTimer = null; }
-  function liveSetCaption(text) { if (liveCaption) liveCaption.textContent = text || ""; }
+  function liveSetCaption(text) { if (liveCaption) liveCaption.textContent = ""; }
 
   function liveSetState(next, message) {
     liveState = next;
@@ -1078,19 +1144,23 @@
     liveClearTimer();
     liveStopRec();
     liveStopSpeech();
-    live.classList.add("hidden");
-    panel.classList.remove("is-live");
-    setLiveBackground(false);
     liveMuted = false;
     liveSetState("");
     liveSetCaption("");
     syncComposer();
     log.scrollTop = log.scrollHeight;
-    if (returnFocus) {
+    applyView();
+    if (returnFocus && !voiceFirst) {
       const target = micBtn && !micBtn.hidden ? micBtn : input;
       try { target.focus({ preventScroll: true }); } catch {}
     }
   }
+
+  if (showTextBtn) showTextBtn.addEventListener("click", () => setTextVisible(true));
+  if (voiceOnlyBtn) voiceOnlyBtn.addEventListener("click", () => {
+    setTextVisible(false);
+    if (SpeechRec && live && !liveOn && !busy && !panel.classList.contains("hidden")) startLive();
+  });
 
   if (live) {
     liveMute.addEventListener("click", () => {
@@ -1116,7 +1186,8 @@
     });
     liveEnd.addEventListener("click", () => endLive(true));
     livePin.addEventListener("click", () => {
-      if (!liveOn || liveState === "thinking") return;
+      if (!liveOn) { if (SpeechRec && !busy) startLive(); return; }
+      if (liveState === "thinking") return;
       if (liveState === "listening" && liveRec) return;
       liveTurn++;
       liveClearTimer();
