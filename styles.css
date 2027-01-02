@@ -4285,3 +4285,10 @@ body #conciergeFab.concierge-fab:active { transform: translateY(0) scale(0.96); 
   .footer { flex-wrap: wrap; gap: 2px 12px; }
   .footer .footer-links { flex-wrap: wrap; justify-content: center; }
 }
+
+/* MeetPort AI is speaking: animate the existing pins without changing their position. */
+@media (prefers-reduced-motion: no-preference) {
+  #conciergeFab.is-speaking .fab-pin-float { animation: live-pin-talk 0.55s ease-in-out infinite; }
+  #conciergeFab.is-speaking .live-pin-smile,
+  #conciergePanel.is-speaking .live-pin-smile { animation: live-smile-talk 0.7s ease-in-out infinite; }
+}

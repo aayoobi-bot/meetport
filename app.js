@@ -2894,8 +2894,268 @@ function safetyShieldHtml(userId, name) {
     return el;
   }
 
+  // ---- Neural voice (English and Spanish), with browser speech as the fallback ----
+  let neuralAudio = null;
+  let neuralUnlocked = false;
+  let neuralSession = null;
+  let speechCloseCount = 0;
+
+  function neuralElement() {
+    if (!neuralAudio) {
+      neuralAudio = document.createElement("audio");
+      neuralAudio.id = "meetportAiAudio";
+      neuralAudio.preload = "auto";
+      neuralAudio.hidden = true;
+      neuralAudio.setAttribute("playsinline", "");
+      neuralAudio.setAttribute("webkit-playsinline", "");
+      document.body.appendChild(neuralAudio);
+    }
+    return neuralAudio;
+  }
+
+  function neuralSilence() {
+    const buf = new ArrayBuffer(44 + 160);
+    const v = new DataView(buf);
+    const put = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    put(0, "RIFF"); v.setUint32(4, 36 + 160, true); put(8, "WAVE"); put(12, "fmt ");
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 16000, true);
+    v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    put(36, "data"); v.setUint32(40, 160, true);
+    return "data:audio/wav;base64," + btoa(String.fromCharCode.apply(null, Array.from(new Uint8Array(buf))));
+  }
+
+  // Must run synchronously inside a click, tap, or key press to unlock mobile audio.
+  function unlockNeuralAudio() {
+    try {
+      const a = neuralElement();
+      if (neuralUnlocked || neuralSession) return;
+      a.src = neuralSilence();
+      const p = a.play();
+      if (p && typeof p.then === "function") p.then(() => { neuralUnlocked = true; }).catch(() => {});
+    } catch {}
+  }
+
+  function setNeuralTalking(on) {
+    fab.classList.toggle("is-speaking", !!on);
+    panel.classList.toggle("is-speaking", !!on);
+  }
+
+  function clearNeuralAudioEvents() {
+    if (!neuralAudio) return;
+    neuralAudio.onplaying = neuralAudio.onended = neuralAudio.onerror = null;
+  }
+
+  function releaseNeuralUrls(s) {
+    if (!s) return;
+    s.urls.forEach((u) => { try { URL.revokeObjectURL(u); } catch {} });
+    s.urls = [];
+  }
+
+  function cancelNeural() {
+    const s = neuralSession;
+    neuralSession = null;
+    if (s) {
+      s.cancelled = true;
+      s.controllers.forEach((c) => { try { c.abort(); } catch {} });
+      s.controllers.clear();
+      s.timers.forEach((t) => clearTimeout(t));
+      s.timers.clear();
+    }
+    clearNeuralAudioEvents();
+    if (neuralAudio) {
+      try { neuralAudio.pause(); } catch {}
+      try { if (neuralAudio.getAttribute("src")) neuralAudio.currentTime = 0; } catch {}
+    }
+    releaseNeuralUrls(s);
+    setNeuralTalking(false);
+  }
+
   function stopSpeaking() {
+    cancelNeural();
+    try {
+      if (typeof liveUtterance !== "undefined" && liveUtterance) {
+        liveUtterance.onstart = liveUtterance.onend = liveUtterance.onerror = null;
+        liveUtterance = null;
+      }
+    } catch {}
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch {}
+  }
+
+  function neuralLanguage(text, lang) {
+    let l = String(lang || "").trim();
+    if (!l || l.toLowerCase() === "auto") {
+      l = lastReplyLang || (langChoice && langChoice !== "auto" ? langChoice : "");
+    }
+    const base = !l || l.toLowerCase() === "auto" ? "" : langBase(l);
+    if (base && base !== "en" && base !== "es") return "";
+    const letters = String(text || "").match(/\p{L}|\p{N}/gu) || [];
+    if (!letters.length) return "";
+    if (letters.some((ch) => /\p{L}/u.test(ch) && !/\p{Script=Latin}/u.test(ch))) return "";
+    if (!base) return "en-US";
+    return l;
+  }
+
+  // Smaller pieces arrive before the six-second timeout; the next piece loads while one plays.
+  function neuralChunks(text) {
+    if (text.length <= 110) return [text];
+    const out = [];
+    let rest = text.trim();
+    while (rest) {
+      const limit = out.length ? 110 : 90;
+      if (rest.length <= limit) { out.push(rest); break; }
+      const head = rest.slice(0, limit + 1);
+      let cut = -1;
+      const re = /[.!?]["')\]]?(?=\s)/g;
+      let m;
+      while ((m = re.exec(head))) {
+        if (m.index + m[0].length >= 25) cut = m.index + m[0].length;
+      }
+      if (cut < 0) {
+        const comma = Math.max(head.lastIndexOf(", "), head.lastIndexOf("; "), head.lastIndexOf(": "));
+        if (comma >= 25) cut = comma + 1;
+      }
+      if (cut < 0) cut = head.lastIndexOf(" ");
+      if (cut <= 0) cut = limit;
+      const part = rest.slice(0, cut).trim();
+      if (part) out.push(part);
+      rest = rest.slice(cut).trim();
+    }
+    return out;
+  }
+
+  function neuralFetch(s, text, lang) {
+    return new Promise((resolve) => {
+      const controller = typeof AbortController === "function" ? new AbortController() : null;
+      if (controller) s.controllers.add(controller);
+      let settled = false;
+      let timer = null;
+      const finish = (blob) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        s.timers.delete(timer);
+        if (controller) s.controllers.delete(controller);
+        resolve(blob);
+      };
+      timer = setTimeout(() => {
+        finish(null);
+        try { if (controller) controller.abort(); } catch {}
+      }, 6000);
+      s.timers.add(timer);
+      (async () => {
+        try {
+          const res = await fetch(API_BASE + "/api/tts", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: text, lang: lang }),
+            signal: controller ? controller.signal : undefined,
+          });
+          const type = (res.headers.get("Content-Type") || "").toLowerCase();
+          if (!res.ok || type.indexOf("audio/") !== 0) {
+            try { if (controller) controller.abort(); } catch {}
+            finish(null);
+            return;
+          }
+          const blob = await res.blob();
+          finish(blob && blob.size ? blob : null);
+        } catch {
+          finish(null);
+        }
+      })();
+    });
+  }
+
+  function playNeural(text, lang, callbacks) {
+    const s = { cancelled: false, controllers: new Set(), timers: new Set(), urls: [] };
+    neuralSession = s;
+    const active = () => !s.cancelled && neuralSession === s;
+    const chunks = neuralChunks(text);
+    const requests = [neuralFetch(s, chunks[0], lang)];
+
+    const finishSession = () => {
+      s.controllers.forEach((c) => { try { c.abort(); } catch {} });
+      s.controllers.clear();
+      s.timers.forEach((t) => clearTimeout(t));
+      s.timers.clear();
+      clearNeuralAudioEvents();
+      releaseNeuralUrls(s);
+      neuralSession = null;
+      setNeuralTalking(false);
+    };
+
+    const playChunk = async (i) => {
+      let blob = null;
+      try { blob = await requests[i]; } catch {}
+      if (!active()) return;
+      let chunkDone = false;
+      let watchdog = null;
+      const clean = () => {
+        clearTimeout(watchdog);
+        s.timers.delete(watchdog);
+        clearNeuralAudioEvents();
+      };
+      const fallback = () => {
+        if (!active() || chunkDone) return;
+        chunkDone = true;
+        clean();
+        try { if (neuralAudio) neuralAudio.pause(); } catch {}
+        finishSession();
+        callbacks.fallback(chunks.slice(i).join(" "));
+      };
+      if (!blob) { fallback(); return; }
+      try {
+        const a = neuralElement();
+        clearNeuralAudioEvents();
+        releaseNeuralUrls(s);
+        const url = URL.createObjectURL(blob);
+        s.urls.push(url);
+        a.src = url;
+        a.onplaying = () => {
+          if (!active() || chunkDone) return;
+          clearTimeout(watchdog);
+          s.timers.delete(watchdog);
+          neuralUnlocked = true;
+          setNeuralTalking(true);
+          if (liveOn) { liveClearTimer(); liveStopRec(); }
+          if (callbacks.start) callbacks.start(a);
+          if (i + 1 < chunks.length && !requests[i + 1]) requests[i + 1] = neuralFetch(s, chunks[i + 1], lang);
+          const duration = isFinite(a.duration) && a.duration > 0 ? a.duration * 1000 : 3000 + chunks[i].length * 120;
+          watchdog = setTimeout(() => {
+            if (!active() || chunkDone) return;
+            finishChunk();
+          }, duration + 5000);
+          s.timers.add(watchdog);
+        };
+        const finishChunk = () => {
+          if (!active() || chunkDone) return;
+          chunkDone = true;
+          clean();
+          try { a.pause(); } catch {}
+          if (i + 1 < chunks.length) {
+            setNeuralTalking(false);
+            if (callbacks.waiting) callbacks.waiting();
+            playChunk(i + 1);
+          } else {
+            finishSession();
+            if (callbacks.end) callbacks.end();
+          }
+        };
+        a.onended = finishChunk;
+        a.onerror = fallback;
+        watchdog = setTimeout(fallback, 6000);
+        s.timers.add(watchdog);
+        const p = a.play();
+        if (p && typeof p.catch === "function") p.catch((err) => {
+          if (!active() || chunkDone) return;
+          if (err && err.name === "NotAllowedError") neuralUnlocked = false;
+          fallback();
+        });
+      } catch {
+        fallback();
+      }
+    };
+    playChunk(0);
   }
 
 
@@ -2997,15 +3257,31 @@ function safetyShieldHtml(userId, name) {
     u.pitch = 1.02;
   }
 
-  function speak(text, force, lang) {
-    if ((!speakOn && !force) || !window.speechSynthesis || !text) return;
+  function browserSpeak(spoken, lang) {
+    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
     try {
-      window.speechSynthesis.cancel();
-      const spoken = spokenText(text);
-      if (!spoken) return;
       const u = new SpeechSynthesisUtterance(spoken);
       applyVoice(u, lang);
+      setNeuralTalking(true);
+      u.onend = u.onerror = () => { setNeuralTalking(false); };
       window.speechSynthesis.speak(u);
+    } catch { setNeuralTalking(false); }
+  }
+
+  function speak(text, force, lang) {
+    if ((!speakOn && !force) || !text) return;
+    try {
+      stopSpeaking();
+      const spoken = spokenText(text);
+      if (!spoken) return;
+      const nl = neuralLanguage(spoken, lang);
+      if (nl && typeof fetch === "function" && window.URL && URL.createObjectURL) {
+        playNeural(spoken, nl, {
+          fallback: (remaining) => browserSpeak(remaining, lang),
+        });
+        return;
+      }
+      browserSpeak(spoken, lang);
     } catch {}
   }
 
@@ -3046,6 +3322,7 @@ function safetyShieldHtml(userId, name) {
   }
 
   function closePanel() {
+    speechCloseCount++;
     endLive(false);
     panel.classList.add("hidden");
     document.body.classList.remove("concierge-open");
@@ -3071,7 +3348,16 @@ function safetyShieldHtml(userId, name) {
 
   if (speakToggle) speakToggle.addEventListener("click", () => {
     speakOn = !speakOn;
-    if (!speakOn && !liveOn) stopSpeaking();
+    if (!speakOn) {
+      const wasLiveSpeaking = liveOn && (liveState === "speaking" || !!neuralSession);
+      if (liveOn) {
+        liveStopSpeech();
+        liveSpeechSuppressedTurn = liveTurn;
+        if (wasLiveSpeaking && !(busy && liveState === "thinking")) {
+          liveSetState(liveMuted ? "muted" : "paused");
+        }
+      } else stopSpeaking();
+    } else unlockNeuralAudio();
     try { localStorage.setItem("meetport_concierge_speak", speakOn ? "on" : "off"); } catch {}
     renderSpeakToggle();
   });
@@ -3080,6 +3366,7 @@ function safetyShieldHtml(userId, name) {
     const message = String(raw || "").trim().slice(0, 400);
     if (!message || busy) return "";
     busy = true;
+    const closeCount = speechCloseCount;
     if (micBtn) micBtn.disabled = true;
     syncComposer();
     stopSpeaking();
@@ -3120,7 +3407,7 @@ function safetyShieldHtml(userId, name) {
     history.push({ role: "user", content: message });
     history.push({ role: "assistant", content: reply.slice(0, 400) });
     while (history.length > 4) history.shift();
-    if (viaVoice !== "live") speak(reply, viaVoice === true && !panel.classList.contains("hidden"), lastReplyLang || undefined);
+    if (viaVoice !== "live" && closeCount === speechCloseCount && !panel.classList.contains("hidden")) speak(reply, viaVoice === true, lastReplyLang || undefined);
     busy = false;
     if (micBtn) micBtn.disabled = !SpeechRec;
     syncComposer();
@@ -3134,6 +3421,10 @@ function safetyShieldHtml(userId, name) {
     if (voiceMode) abortVoice();
     if (input) input.value = "";
     syncComposer();
+    if (speakOn) {
+      stopSpeaking();
+      unlockNeuralAudio();
+    }
     ask(text);
   });
 
@@ -3144,6 +3435,10 @@ function safetyShieldHtml(userId, name) {
       if (prompt.includes("[AIRPORT]")) {
         const code = conciergeContext().airport;
         prompt = code ? prompt.replace(/\[AIRPORT\]/g, code) : prompt.replace(/\s*(for|at)\s*\[AIRPORT\]/g, " at my current airport");
+      }
+      if (speakOn) {
+        stopSpeaking();
+        unlockNeuralAudio();
       }
       ask(prompt);
     });
@@ -3208,6 +3503,7 @@ function safetyShieldHtml(userId, name) {
   let finishVoice = () => {};
 
   function primeSpeech() {
+    unlockNeuralAudio();
     try {
       if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
         const u = new SpeechSynthesisUtterance(" ");
@@ -3324,6 +3620,8 @@ function safetyShieldHtml(userId, name) {
   let liveQuickEnds = 0;
   let liveAbort = null;
   let liveKeepAlive = null;
+  let liveCancelSpeech = null;
+  let liveSpeechSuppressedTurn = -1;
 
   function liveClearTimer() { clearTimeout(liveTimer); liveTimer = null; }
   function liveSetCaption(text) { if (liveCaption) liveCaption.textContent = text || ""; }
@@ -3358,6 +3656,7 @@ function safetyShieldHtml(userId, name) {
   }
 
   function liveStopSpeech() {
+    if (liveCancelSpeech) { liveCancelSpeech(); liveCancelSpeech = null; }
     if (liveKeepAlive) { clearInterval(liveKeepAlive); liveKeepAlive = null; }
     if (liveUtterance) {
       liveUtterance.onstart = liveUtterance.onend = liveUtterance.onerror = null;
@@ -3387,6 +3686,7 @@ function safetyShieldHtml(userId, name) {
   function liveListen() {
     liveClearTimer();
     if (!liveOn) return;
+    if (neuralSession) { liveStopRec(); return; }
     if (liveMuted) { liveStopRec(); liveSetState("muted"); return; }
     liveStopRec();
     const turn = liveTurn;
@@ -3461,6 +3761,12 @@ function safetyShieldHtml(userId, name) {
     }
     if (!liveOn || turn !== liveTurn) return;
     if (!reply) { livePause("Tap the pin to try again."); return; }
+    if (liveSpeechSuppressedTurn === turn) {
+      liveSetCaption(reply);
+      if (liveMuted) liveSetState("muted");
+      else liveSchedule(250);
+      return;
+    }
     liveSpeak(reply);
   }
 
@@ -3473,37 +3779,76 @@ function safetyShieldHtml(userId, name) {
       if (finished) return;
       finished = true;
       clearTimeout(guard);
-      if (!liveOn || turn !== liveTurn) return;
+        if (!liveOn || turn !== liveTurn) return;
       liveUtterance = null;
+      setNeuralTalking(false);
       liveSchedule(250);
     };
-    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+    liveCancelSpeech = () => {
+      finished = true;
+      clearTimeout(guard);
+    };
+
+    const fallback = (remaining) => {
+      if (finished || !liveOn || turn !== liveTurn) return;
+      clearTimeout(guard);
+      liveClearTimer();
+      liveStopRec();
+      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+        liveSetState("speaking", reply);
+        liveTimer = setTimeout(done, 1200);
+        return;
+      }
       liveSetState("speaking", reply);
-      liveTimer = setTimeout(done, 1200);
+      try {
+        const u = new SpeechSynthesisUtterance(remaining || spokenText(reply) || reply);
+        applyVoice(u, lastReplyLang || undefined);
+        u.onend = done;
+        u.onerror = done;
+        liveUtterance = u;
+        guard = setTimeout(() => {
+          if (finished) return;
+          if (liveUtterance) liveUtterance.onstart = liveUtterance.onend = liveUtterance.onerror = null;
+          cancelNeural();
+          liveUtterance = null;
+          try { window.speechSynthesis.cancel(); } catch {}
+          done();
+        }, Math.min(90000, 6000 + reply.length * 110));
+        window.speechSynthesis.speak(u);
+        // Chrome/Safari can silently pause long utterances; keep the voice going.
+        liveKeepAlive = setInterval(() => {
+          if (finished || !liveOn) { clearInterval(liveKeepAlive); liveKeepAlive = null; return; }
+          try { if (window.speechSynthesis.speaking && window.speechSynthesis.paused) window.speechSynthesis.resume(); } catch {}
+        }, 4000);
+      } catch {
+        liveTimer = setTimeout(done, 800);
+      }
+    };
+
+    liveClearTimer();
+    liveStopRec();
+    const spoken = spokenText(reply) || reply;
+    const nl = neuralLanguage(spoken, lastReplyLang || "");
+    if (nl && typeof fetch === "function" && window.URL && URL.createObjectURL) {
+      liveSetState("thinking", reply);
+      playNeural(spoken, nl, {
+        start: () => {
+          if (finished || !liveOn || turn !== liveTurn) return;
+          liveClearTimer();
+          liveStopRec();
+          liveSetState("speaking", reply);
+        },
+        waiting: () => {
+          if (finished || !liveOn || turn !== liveTurn) return;
+          liveStopRec();
+          liveSetState("thinking", reply);
+        },
+        end: done,
+        fallback: fallback,
+      });
       return;
     }
-    liveSetState("speaking", reply);
-    try {
-      const u = new SpeechSynthesisUtterance(spokenText(reply) || reply);
-      applyVoice(u, lastReplyLang || undefined);
-      u.onend = done;
-      u.onerror = done;
-      liveUtterance = u;
-      guard = setTimeout(() => {
-        if (finished) return;
-        if (liveUtterance) liveUtterance.onstart = liveUtterance.onend = liveUtterance.onerror = null;
-        stopSpeaking();
-        done();
-      }, Math.min(90000, 6000 + reply.length * 110));
-      window.speechSynthesis.speak(u);
-      // Chrome/Safari can silently pause long utterances; keep the voice going.
-      liveKeepAlive = setInterval(() => {
-        if (finished || !liveOn) { clearInterval(liveKeepAlive); liveKeepAlive = null; return; }
-        try { if (window.speechSynthesis.speaking && window.speechSynthesis.paused) window.speechSynthesis.resume(); } catch {}
-      }, 4000);
-    } catch {
-      liveTimer = setTimeout(done, 800);
-    }
+    fallback(spoken);
   }
 
   function startLive() {
@@ -3570,8 +3915,14 @@ function safetyShieldHtml(userId, name) {
       if (liveMuted) {
         liveClearTimer();
         liveStopRec();
-        if (liveState === "thinking" || liveState === "speaking") liveSetState(liveState);
-        else liveSetState("muted");
+        liveStopSpeech();
+        if (liveState === "thinking" && busy) {
+          liveSpeechSuppressedTurn = liveTurn;
+          liveSetState("thinking");
+        } else if (liveState === "thinking" || liveState === "speaking") {
+          liveSpeechSuppressedTurn = liveTurn;
+          liveSetState("muted");
+        } else liveSetState("muted");
       } else if (liveState === "thinking" || liveState === "speaking") {
         liveSetState(liveState);
       } else {
@@ -3592,7 +3943,7 @@ function safetyShieldHtml(userId, name) {
       }
       liveListen();
     });
-    window.addEventListener("pagehide", () => endLive(false));
+    window.addEventListener("pagehide", () => { endLive(false); stopSpeaking(); });
   }
 
   // Empty match-board "Ask Concierge" button (delegated, since the board re-renders).
@@ -3601,6 +3952,7 @@ function safetyShieldHtml(userId, name) {
     if (btn) openPanel();
   });
 })();
+
 
 // ==========================================================================
 // Safety shield: Report & Block
