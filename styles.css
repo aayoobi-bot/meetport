@@ -804,19 +804,19 @@ main.container {
   .travel-date-field { max-width: 100%; }
 }
 
-/* LinkedIn profile field + custom interests */
+/* Custom interests */
 .linkedin-field { margin: 4px 0 12px; }
-.linkedin-row {
+.interest-row {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
-.linkedin-row input { flex: 1 1 220px; min-width: 0; }
-.linkedin-row .btn { flex: 0 0 auto; }
-.linkedin-status { margin: 6px 0 0; }
-.linkedin-status.error { color: #b42318; }
-.linkedin-status.ok { color: var(--success-text, #1d7a46); }
-.linkedin-status a { color: var(--linkedin); font-weight: 600; }
+.interest-row input { flex: 1 1 220px; min-width: 0; }
+.interest-row .btn { flex: 0 0 auto; }
+.interest-status { margin: 6px 0 0; }
+.interest-status.error { color: #b42318; }
+.interest-status.ok { color: var(--success-text, #1d7a46); }
+.interest-status a { color: var(--linkedin); font-weight: 600; }
 .other-interest { margin-top: 12px; }
 .chip.chip-custom::after { content: " \00d7"; font-weight: 700; }
 .match-linkedin {
@@ -831,7 +831,7 @@ main.container {
 }
 .match-linkedin:hover { text-decoration: underline; }
 @media (max-width: 520px) {
-  .linkedin-row .btn { flex: 1 1 100%; justify-content: center; }
+  .interest-row .btn { flex: 1 1 100%; justify-content: center; }
 }
 
 /* Incoming Hellos / Messages inbox */
@@ -4244,4 +4244,44 @@ body #conciergeFab.concierge-fab:active { transform: translateY(0) scale(0.96); 
   #conciergeFab .live-pin-eyes,
   #conciergeFab .live-pin-blink,
   #conciergeFab .fab-pin-wrap .fab-pin-dot::after { animation: none !important; }
+}
+
+/* Product Philosophy on Our Story (2027-01-02c) */
+.philosophy-section {
+  margin-top: 30px; padding: 26px 28px 18px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #f3f8fe 0%, #fbfdff 100%);
+  border: 1px solid #d9e6f5;
+  border-left: 4px solid #0b5cad;
+}
+.philosophy-section h2 {
+  margin: 0 0 12px; font-size: clamp(1.35rem, 3.2vw, 1.8rem);
+  letter-spacing: -0.015em; line-height: 1.2; color: #10203a;
+}
+.philosophy-list {
+  list-style: none; margin: 6px 0 16px; padding: 0;
+  display: grid; gap: 8px;
+}
+.philosophy-list li {
+  position: relative; padding: 9px 12px 9px 36px;
+  border-radius: 12px; background: #ffffff; border: 1px solid #e3ecf7;
+  font-size: 1rem; line-height: 1.5; color: #2b3a52;
+}
+.philosophy-list li::before {
+  content: "✓"; position: absolute; left: 13px; top: 9px;
+  color: #0b5cad; font-weight: 800;
+}
+.philosophy-list li strong { color: #10203a; }
+.story-section .philosophy-mission { font-weight: 600; margin-bottom: 6px; }
+.story-section .philosophy-steps { font-weight: 750; color: #0b3f78; font-size: 1.12rem; }
+@media (max-width: 600px) {
+  .philosophy-section { margin-top: 22px; padding: 20px 16px 14px; }
+  .philosophy-list li { font-size: 0.95rem; }
+}
+
+/* Support email in the pinned bottom bar (2027-01-02c) */
+.footer .footer-links a.footer-support { color: var(--accent); font-weight: 600; }
+@media (max-width: 600px) {
+  .footer { flex-wrap: wrap; gap: 2px 12px; }
+  .footer .footer-links { flex-wrap: wrap; justify-content: center; }
 }

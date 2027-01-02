@@ -54,7 +54,7 @@
   </script>
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=20270102b" />
+  <link rel="stylesheet" href="styles.css?v=20270102c" />
 </head>
 <body>
   <script>try{if(localStorage.getItem("meetport_session"))document.body.classList.add("signed-in","booting")}catch(e){}</script>
@@ -79,7 +79,6 @@
           <svg class="share-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg> <span class="share-label">Share</span>
         </button>
         <button type="button" class="btn btn-secondary live-edit" id="editSetupBtn">Edit</button>
-        <button type="button" class="btn btn-verify-pass hidden" id="verifyPassBtn" aria-label="Verify with boarding pass"><span class="verify-long">Verify with boarding pass</span><span class="verify-short">Verify</span></button>
       </div>
     </div>
   </header>
@@ -118,58 +117,8 @@
           <label for="joinTravelDateInput">Travel date</label>
           <input id="joinTravelDateInput" type="date" />
         </div>
-        <div id="airportPassBlock">
-        <div class="bp-divider" role="separator"><span>or verify with a boarding pass</span></div>
-        <div class="bp-pass-actions">
-          <button type="button" class="btn btn-secondary bp-big bp-pass-btn" id="scanPassBtn">Scan Boarding Pass</button>
-          <button type="button" class="btn btn-secondary bp-big bp-pass-btn" id="uploadPassBtn">Upload Photo</button>
-        </div>
-        <input type="file" id="passFileInput" accept="image/*" hidden />
-        <p class="bp-privacy">Scanned 100% on your phone — your confirmation code is never stored or shared.</p>
-        </div>
-        <p class="upcoming-note hidden" id="upcomingNote">Arrange a meetup before you fly — you can verify with your boarding pass once you check in.</p>
+        <p class="upcoming-note hidden" id="upcomingNote">Arrange a meetup before you fly — connect ahead of time with travelers who will be at this airport on the same day.</p>
 
-        <div id="bpCamera" class="bp-camera hidden">
-          <div class="bp-video-wrap">
-            <video id="bpVideo" playsinline muted autoplay></video>
-            <div class="bp-scan-guide" aria-hidden="true">
-              <div class="bp-scan-box">
-                <span class="bp-corner tl"></span>
-                <span class="bp-corner tr"></span>
-                <span class="bp-corner bl"></span>
-                <span class="bp-corner br"></span>
-                <span class="bp-scan-line"></span>
-              </div>
-            </div>
-          </div>
-          <p class="fine-print bp-scan-status" id="bpScanStatus" role="status" aria-live="polite">Point at the barcode — scanning automatically, or tap Take Photo</p>
-          <div class="bp-camera-actions">
-            <button type="button" class="btn btn-primary bp-capture-btn" id="bpCaptureBtn">Take Photo</button>
-            <div class="bp-camera-subactions">
-              <button type="button" class="btn btn-secondary bp-native-cam-btn" id="bpNativeCamBtn">Use Phone Camera</button>
-              <button type="button" class="btn btn-secondary bp-stop-btn" id="stopScanBtn">Close</button>
-            </div>
-          </div>
-          <input type="file" id="passNativeCamInput" accept="image/*" capture="environment" hidden />
-        </div>
-        <p class="bp-reading hidden" id="bpReading" role="status" aria-live="polite"><span class="bp-spinner" aria-hidden="true"></span>Reading your boarding pass… this takes a few seconds.</p>
-        <p class="bp-error hidden" id="bpError" role="alert"></p>
-
-        <div id="bpConfirm" class="bp-confirm hidden" aria-live="polite">
-          <h3 id="bpConfirmTitle">Boarding pass read!</h3>
-          <dl class="bp-facts">
-            <div><dt>Name</dt><dd><input id="bpName" class="bp-name-input" type="text" maxlength="80" aria-label="Your name" /></dd></div>
-            <div><dt>Flight</dt><dd id="bpFlight"></dd></div>
-          </dl>
-          <p class="bp-which" id="bpWhich">Which airport are you at?</p>
-          <div class="bp-airports" id="bpAirports" role="group" aria-label="Which airport are you at?"></div>
-          <div class="field">
-            <label for="bpGate">Gate <span class="opt-tag">(optional)</span></label>
-            <input id="bpGate" type="text" placeholder="e.g., B42" autocomplete="off" />
-          </div>
-            <button type="button" class="link-btn" id="bpConfirmCancel">Scan a different pass</button>
-          <p class="fine-print" id="bpJoinStatus" role="status"></p>
-        </div>
 
         <p class="fine-print" id="planStatus" role="status"></p>
 
@@ -278,7 +227,6 @@
           <h2 id="step2Title">Your Profile &amp; Interests</h2>
           <p class="muted">Tell travelers a little about yourself and pick what you'd like to talk about.</p>
         </div>
-        <div id="trustBadge" class="badge badge-neutral">Not verified</div>
       </div>
 
       <div class="form-grid form-grid-two">
@@ -300,37 +248,18 @@
         <p class="fine-print" id="signinStatus" role="status" aria-live="polite"></p>
       </div>
 
-      <div class="verify-row">
-        <button type="button" id="linkedinBtn" class="btn btn-linkedin" aria-pressed="false">
-          <span class="li-icon" aria-hidden="true">in</span>
-          <span id="linkedinBtnLabel">Continue with LinkedIn</span>
-        </button>
-        <button type="button" id="phoneBtn" class="btn btn-secondary" aria-pressed="false">
-          <span id="phoneBtnLabel">Verify Phone (Optional)</span>
-        </button>
-      </div>
-      <div class="field linkedin-field hidden" id="linkedinField">
-        <label for="linkedinInput">Your LinkedIn profile (optional)</label>
-        <div class="linkedin-row">
-          <input id="linkedinInput" type="text" inputmode="url" autocomplete="url" spellcheck="false"
-                 placeholder="linkedin.com/in/your-name" aria-describedby="linkedinStatus" />
-          <button type="button" id="linkedinSaveBtn" class="btn btn-secondary">Save LinkedIn</button>
-        </div>
-        <p class="fine-print linkedin-status" id="linkedinStatus" role="status" aria-live="polite">Paste your profile link or type your LinkedIn name. Travelers you match with can open it from your card.</p>
-      </div>
-      <p class="fine-print">Adding your LinkedIn shares your profile link with travelers you match with. MeetPort doesn't sign in to LinkedIn, and no phone number is collected.</p>
 
       <div class="field">
         <label id="interestsLabel">Interests</label>
         <div id="interestChips" class="chips" role="group" aria-labelledby="interestsLabel"></div>
         <div class="other-interest hidden" id="otherInterestField">
           <label for="otherInterestInput">Add your own interest</label>
-          <div class="linkedin-row">
+          <div class="interest-row">
             <input id="otherInterestInput" type="text" maxlength="40" autocomplete="off"
                    placeholder="e.g., Architecture, Jazz, Water policy" aria-describedby="otherInterestStatus" />
             <button type="button" id="otherInterestAdd" class="btn btn-secondary">Add</button>
           </div>
-          <p class="fine-print linkedin-status" id="otherInterestStatus" role="status" aria-live="polite">Type an interest and tap Add. Tap it again to remove it.</p>
+          <p class="fine-print interest-status" id="otherInterestStatus" role="status" aria-live="polite">Type an interest and tap Add. Tap it again to remove it.</p>
         </div>
       </div>
 
@@ -395,6 +324,7 @@
     <nav class="footer-links" aria-label="Legal">
       <a href="privacy.html">Privacy</a>
       <a href="terms.html">Terms</a>
+      <a class="footer-support" href="mailto:support@meetportapp.com">support@meetportapp.com</a>
       <button type="button" class="footer-shield-btn" id="footerSafetyShield" aria-haspopup="dialog" aria-label="Safety: airport emergency help, report or block a traveler" title="Safety: airport help, report or block">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.2 8.4-7 10-3.8-1.6-7-5-7-10V6l7-3z"/></svg><span class="footer-shield-label">Safety</span>
       </button>
@@ -413,62 +343,11 @@
           <li><strong>Follow the host airport’s rules.</strong> Abide by all laws, security rules, and regulations of the host airport and the local jurisdiction.</li>
           <li><strong>Use your own judgment.</strong> Keep your belongings and documents with you.</li>
         </ul>
-        <p class="fine-print">Verification badges confirm account ownership only and are not background checks.</p>
       </div>
       <div class="modal-actions">
         <button type="button" class="btn btn-primary" id="safetyAgreeBtn">I Understand &amp; Agree</button>
         <button type="button" class="btn btn-secondary hidden" id="safetyCloseBtn">Close</button>
         <button type="button" class="link-btn" id="safetyCancelBtn">Not now</button>
-      </div>
-    </div>
-  </div>
-
-
-  <div id="verifyModal" class="modal-backdrop hidden" role="presentation">
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="verifyModalTitle" tabindex="-1">
-      <h2 id="verifyModalTitle">Verify with boarding pass</h2>
-      
-      <button type="button" class="btn btn-primary bp-big" id="verifyScanBtn">Scan Boarding Pass</button>
-      <button type="button" class="btn btn-secondary bp-big" id="verifyUploadBtn">Upload Screenshot or Photo</button>
-      <input type="file" id="verifyFileInput" accept="image/*" hidden />
-      <p class="bp-privacy">Scanned 100% on your phone — your confirmation code is never stored or shared.</p>
-      <div id="verifyCamera" class="bp-camera hidden">
-        <div class="bp-video-wrap">
-          <video id="verifyVideo" playsinline muted autoplay></video>
-          <div class="bp-scan-guide" aria-hidden="true">
-            <div class="bp-scan-box">
-              <span class="bp-corner tl"></span>
-              <span class="bp-corner tr"></span>
-              <span class="bp-corner bl"></span>
-              <span class="bp-corner br"></span>
-              <span class="bp-scan-line"></span>
-            </div>
-          </div>
-        </div>
-        <p class="fine-print bp-scan-status" id="verifyScanStatus" role="status" aria-live="polite">Point at the barcode — scanning automatically, or tap Take Photo</p>
-        <div class="bp-camera-actions">
-          <button type="button" class="btn btn-primary bp-capture-btn" id="verifyCaptureBtn">Take Photo</button>
-          <div class="bp-camera-subactions">
-            <button type="button" class="btn btn-secondary bp-native-cam-btn" id="verifyNativeCamBtn">Use Phone Camera</button>
-            <button type="button" class="btn btn-secondary bp-stop-btn" id="verifyStopBtn">Close</button>
-          </div>
-        </div>
-        <input type="file" id="verifyNativeCamInput" accept="image/*" capture="environment" hidden />
-      </div>
-      <p class="bp-reading hidden" id="verifyReading" role="status" aria-live="polite"><span class="bp-spinner" aria-hidden="true"></span>Reading your boarding pass… this takes a few seconds.</p>
-      <p class="bp-error hidden" id="verifyError" role="alert"></p>
-      <div id="verifyConfirm" class="bp-confirm hidden">
-        <h3>Boarding pass read!</h3>
-        <dl class="bp-facts">
-          <div><dt>Name</dt><dd id="verifyName"></dd></div>
-          <div><dt>Flight</dt><dd id="verifyFlight"></dd></div>
-        </dl>
-        <p class="bp-which">Which airport are you at?</p>
-        <div class="bp-airports" id="verifyAirports" role="group" aria-label="Which airport are you at?"></div>
-        <button type="button" class="btn btn-primary bp-big" id="verifyJoinBtn">Verify &amp; Go Live</button>
-      </div>
-      <div class="modal-actions">
-        <button type="button" class="link-btn" id="verifyCloseBtn">Not now</button>
       </div>
     </div>
   </div>
@@ -596,7 +475,7 @@
     </div>
   </div>
 
-  <script src="app.js?v=20270102b"></script>
+  <script src="app.js?v=20270102c"></script>
   <script>
   // Footer links from the Story / How It Works pages: /#safety opens the Safety sheet, /#privacy and /#terms open those pages.
   (function () {

@@ -84,7 +84,7 @@ const MAX_INTERESTS = 12; // matches the API limit
 const TRAVELERS = [
   {
     id: "t1", name: "Sarah Miller", role: "Product Lead", org: "Northwind Software", gateOffset: 2, flight: "UA 857",
-    interests: ["Startups & Tech", "Design & Media"], verified: "LinkedIn + Phone",
+    interests: ["Startups & Tech", "Design & Media"],
     icebreakers: [
       "Looks like we're both waiting near the same gate — up for a quick conversation about what you're building?",
       "I have about 30 minutes before boarding. Would love to hear what you're working on.",
@@ -92,7 +92,7 @@ const TRAVELERS = [
   },
   {
     id: "t2", name: "David Morales", role: "Investment Associate", org: "Harbor Point Capital", gateOffset: -3, flight: "AA 104",
-    interests: ["Investing & Finance", "Consulting & Strategy"], verified: "LinkedIn + Phone",
+    interests: ["Investing & Finance", "Consulting & Strategy"],
     icebreakers: [
       "Saw we share an interest in investing — up for a good conversation before our flights?",
       "Long layover on my end. Happy to trade market views with a quick chat near the gate.",
@@ -100,7 +100,7 @@ const TRAVELERS = [
   },
   {
     id: "t3", name: "Lauren Hayes", role: "Strategy Consultant", org: "Beacon Advisory", gateOffset: 1, flight: "AF 023",
-    interests: ["Consulting & Strategy", "Global Affairs"], verified: "LinkedIn",
+    interests: ["Consulting & Strategy", "Global Affairs"],
     icebreakers: [
       "Fellow consultant passing through? I'd enjoy a short, genuine chat about strategy work.",
       "Two gates away and some time to spare — up for a quick conversation before boarding?",
@@ -108,7 +108,7 @@ const TRAVELERS = [
   },
   {
     id: "t4", name: "Jason Carter", role: "Aviation Operations Manager", org: "Pacific Air Services", gateOffset: 4, flight: "NH 110",
-    interests: ["Travel & Aviation", "Startups & Tech"], verified: "LinkedIn + Phone",
+    interests: ["Travel & Aviation", "Startups & Tech"],
     icebreakers: [
       "Always curious how other frequent flyers handle connections — up for a quick chat near the gate?",
       "I work in aviation operations and love hearing travelers' airport stories. 15 minutes for a chat?",
@@ -116,7 +116,7 @@ const TRAVELERS = [
   },
   {
     id: "t5", name: "Emily Brooks", role: "Healthcare Program Manager", org: "Lakeside Health Network", gateOffset: -1, flight: "DL 402",
-    interests: ["Healthcare", "Consulting & Strategy"], verified: "LinkedIn + Phone",
+    interests: ["Healthcare", "Consulting & Strategy"],
     icebreakers: [
       "Noticed we share an interest in healthcare — would you be up for a good conversation before boarding?",
       "I have a bit of time before my flight. Happy to compare notes on healthcare programs.",
@@ -124,7 +124,7 @@ const TRAVELERS = [
   },
   {
     id: "t6", name: "Michael Grant", role: "Energy Analyst", org: "Verde Power", gateOffset: 3, flight: "LA 8084",
-    interests: ["Energy & Climate", "Investing & Finance"], verified: "LinkedIn",
+    interests: ["Energy & Climate", "Investing & Finance"],
     icebreakers: [
       "Fellow energy and climate enthusiast? Let's swap ideas and have a real conversation before our flights.",
       "Short layover, good conversation — up for 20 minutes near the gate?",
@@ -132,7 +132,7 @@ const TRAVELERS = [
   },
   {
     id: "t7", name: "Amanda Collins", role: "Founder", org: "Brightpath Logistics", gateOffset: -2, flight: "KQ 101",
-    interests: ["Startups & Tech", "Global Affairs"], verified: "LinkedIn + Phone",
+    interests: ["Startups & Tech", "Global Affairs"],
     icebreakers: [
       "Founder to founder — I'd love to hear your story before boarding.",
       "Connecting through here with an hour to spare. Up for a short chat about startups?",
@@ -140,7 +140,7 @@ const TRAVELERS = [
   },
   {
     id: "t8", name: "Ryan Brooks", role: "Principal", org: "Nordic Growth Partners", gateOffset: 5, flight: "SK 903",
-    interests: ["Investing & Finance", "Energy & Climate"], verified: "LinkedIn + Phone",
+    interests: ["Investing & Finance", "Energy & Climate"],
     icebreakers: [
       "Waiting on my connection — would love a 15-minute conversation to trade views on growth investing.",
       "Looks like we share an interest in investing. Up for a quick chat near the gate?",
@@ -148,7 +148,7 @@ const TRAVELERS = [
   },
   {
     id: "t9", name: "Ashley Morgan", role: "Design Director", org: "Studio Meridian", gateOffset: -4, flight: "AI 101",
-    interests: ["Design & Media", "Startups & Tech"], verified: "LinkedIn + Phone",
+    interests: ["Design & Media", "Startups & Tech"],
     icebreakers: [
       "Always happy to meet another design-minded traveler — up for a quick chat before boarding?",
       "A couple of gates over with time to spare. Want to swap creative notes?",
@@ -156,7 +156,7 @@ const TRAVELERS = [
   },
   {
     id: "t10", name: "Matt Turner", role: "Media Producer", org: "Lumen Studios", gateOffset: 2, flight: "AZ 610",
-    interests: ["Design & Media", "Travel & Aviation"], verified: "LinkedIn",
+    interests: ["Design & Media", "Travel & Aviation"],
     icebreakers: [
       "I'm working on a travel documentary and love meeting fellow travelers — up for a chat before boarding?",
       "Have some time before my flight. Up for a quick chat about media and travel?",
@@ -164,7 +164,7 @@ const TRAVELERS = [
   },
   {
     id: "t11", name: "Daniel Kim", role: "Engineering Manager", org: "Orbit Cloud", gateOffset: -1, flight: "KE 082",
-    interests: ["Startups & Tech", "Investing & Finance"], verified: "LinkedIn + Phone",
+    interests: ["Startups & Tech", "Investing & Finance"],
     icebreakers: [
       "Fellow tech traveler? I'd enjoy a good conversation about what you're building.",
       "Near your gate with 30 minutes to spare — up for a short conversation?",
@@ -172,7 +172,7 @@ const TRAVELERS = [
   },
   {
     id: "t12", name: "Rachel Bennett", role: "Policy Advisor", org: "Civic Futures Institute", gateOffset: 3, flight: "BA 178",
-    interests: ["Global Affairs", "Healthcare"], verified: "LinkedIn + Phone",
+    interests: ["Global Affairs", "Healthcare"],
     icebreakers: [
       "Saw we share an interest in global affairs — up for a 20-minute conversation before our flights?",
       "Long connection ahead. Happy to have a genuine chat about policy and international work.",
@@ -187,12 +187,8 @@ const state = {
   window: "medium",
   name: "",
   headline: "",
-  linkedin: false,
-  linkedinUrl: "",
-  linkedinOpen: false,
   otherOpen: false,
   interestsExpanded: false,
-  phone: false,
   interests: [],
   disclaimer: false,
   activeTab: "matches", // signed-in workspace tab: "messages" | "matches" | "layover"
@@ -232,16 +228,7 @@ const els = {
   airportSummary: $("airportSummary"),
   nameInput: $("nameInput"),
   headlineInput: $("headlineInput"),
-  linkedinBtn: $("linkedinBtn"),
-  linkedinBtnLabel: $("linkedinBtnLabel"),
-  phoneBtn: $("phoneBtn"),
-  phoneBtnLabel: $("phoneBtnLabel"),
-  trustBadge: $("trustBadge"),
   interestChips: $("interestChips"),
-  linkedinField: $("linkedinField"),
-  linkedinInput: $("linkedinInput"),
-  linkedinSaveBtn: $("linkedinSaveBtn"),
-  linkedinStatus: $("linkedinStatus"),
   otherInterestField: $("otherInterestField"),
   otherInterestInput: $("otherInterestInput"),
   otherInterestAdd: $("otherInterestAdd"),
@@ -388,7 +375,7 @@ function getRankedMatches(airport) {
     const walk = Math.max(1, Math.abs(t.gateOffset)) * 2;
     const overlap = Math.max(30, windowMins - idx * 5);
     const variety = hashCode(airport.code + t.id) % 9;
-    const score = Math.min(97, 58 + shared.length * 11 + (t.verified.includes("Phone") ? 3 : 0) + Math.max(0, 5 - Math.abs(t.gateOffset)) + variety);
+    const score = Math.min(97, 58 + shared.length * 11 + Math.max(0, 5 - Math.abs(t.gateOffset)) + variety);
     return { ...t, shared, displayGate: gate, walk, overlap, score };
   }).sort((a, b) => b.score - a.score).slice(0, 3);
 }
@@ -427,49 +414,6 @@ function setMode(mode) {
 function hasInterest(interest) {
   const key = String(interest || "").trim().toLowerCase();
   return state.interests.some((i) => String(i).trim().toLowerCase() === key);
-}
-
-// Accepts linkedin.com/in/name, https://www.linkedin.com/in/name, country subdomains,
-// @name, or a bare name, and normalizes to https://www.linkedin.com/in/<name>.
-function normalizeLinkedIn(raw) {
-  let s = String(raw || "").trim();
-  if (!s) return { empty: true };
-  s = s.replace(/^@/, "").trim();
-  let slug = null;
-  if (/linkedin\.com/i.test(s) || /^https?:\/\//i.test(s) || /\//.test(s)) {
-    let url;
-    try { url = new URL(/^https?:\/\//i.test(s) ? s : "https://" + s.replace(/^\/+/, "")); } catch { return { error: true }; }
-    const host = url.hostname.toLowerCase();
-    if (!(host === "linkedin.com" || host.endsWith(".linkedin.com"))) return { error: true };
-    const m = url.pathname.match(/^\/(?:in|pub)\/([^/]+)/i);
-    if (!m) return { error: true };
-    try { slug = decodeURIComponent(m[1]); } catch { slug = m[1]; }
-  } else {
-    slug = s;
-  }
-  slug = String(slug || "").trim().replace(/\/+$/, "");
-  if (!slug || slug.length > 100 || /[\s/?#@:]/.test(slug) || !/[\p{L}\p{N}]/u.test(slug)) return { error: true };
-  return { url: "https://www.linkedin.com/in/" + encodeURIComponent(slug).replace(/%2D/gi, "-"), slug };
-}
-
-function linkedinSlug(url) {
-  const r = normalizeLinkedIn(url);
-  return r.url ? r.slug : "";
-}
-
-function setLinkedinStatus(html, kind) {
-  els.linkedinStatus.innerHTML = html;
-  els.linkedinStatus.classList.toggle("error", kind === "error");
-  els.linkedinStatus.classList.toggle("ok", kind === "ok");
-}
-
-function showSavedLinkedIn() {
-  if (state.linkedinUrl) {
-    setLinkedinStatus('✓ Saved: <a href="' + escapeHtml(state.linkedinUrl) + '" target="_blank" rel="noopener noreferrer">linkedin.com/in/' + escapeHtml(linkedinSlug(state.linkedinUrl)) + "</a>" +
-      (state.user ? "" : " · Join to share it with travelers you match with."), "ok");
-  } else {
-    setLinkedinStatus("Paste your profile link or type your LinkedIn name. Travelers you match with can open it from your card.", "");
-  }
 }
 
 function initials(name) {
@@ -580,40 +524,6 @@ function render() {
   }
 
   updateShareButton(ready ? airport : null);
-
-  // Step 2
-  const hasLinkedIn = !!state.linkedinUrl;
-  state.linkedin = hasLinkedIn;
-  els.linkedinBtn.classList.toggle("verified", hasLinkedIn);
-  els.linkedinBtn.setAttribute("aria-pressed", String(state.linkedinOpen || hasLinkedIn));
-  els.linkedinBtn.setAttribute("aria-expanded", String(state.linkedinOpen));
-  els.linkedinBtn.setAttribute("aria-controls", "linkedinField");
-  els.linkedinBtnLabel.textContent = hasLinkedIn ? "✓ LinkedIn Added" : "Add LinkedIn (Optional)";
-  els.linkedinField.classList.toggle("hidden", !(state.linkedinOpen || hasLinkedIn));
-
-  els.phoneBtn.classList.toggle("verified", state.phone);
-  els.phoneBtn.setAttribute("aria-pressed", String(state.phone));
-  els.phoneBtnLabel.textContent = state.phone ? "✓ Phone Verified" : "Verify Phone (Optional)";
-
-  if (state.user && state.user.boardingPassVerified) {
-    els.trustBadge.className = "badge badge-success";
-    els.trustBadge.textContent = "Boarding Pass Verified";
-  } else if (state.user && state.user.plannedTrip) {
-    els.trustBadge.className = "badge badge-accent";
-    els.trustBadge.textContent = "Planned Trip";
-  } else if (state.linkedin && state.phone) {
-    els.trustBadge.className = "badge badge-success";
-    els.trustBadge.textContent = "LinkedIn Added · Phone Badge";
-  } else if (state.linkedin) {
-    els.trustBadge.className = "badge badge-accent";
-    els.trustBadge.textContent = "LinkedIn Added";
-  } else if (state.phone) {
-    els.trustBadge.className = "badge badge-accent";
-    els.trustBadge.textContent = "Phone Verified";
-  } else {
-    els.trustBadge.className = "badge badge-neutral";
-    els.trustBadge.textContent = "Not verified";
-  }
 
   renderAccount(ready ? airport : null);
 
@@ -728,7 +638,7 @@ function render() {
       '<div class="match-head">' +
         '<div class="avatar" aria-hidden="true">' + initials(m.name) + "</div>" +
         "<div>" +
-          '<div class="match-name">' + escapeHtml(m.name) + statusBadge(m) + travelerBadgeHtml(m.boardingPassVerified, m.plannedTrip) + "</div>" +
+          '<div class="match-name">' + escapeHtml(m.name) + statusBadge(m) + travelerBadgeHtml(m.plannedTrip) + "</div>" +
           '<div class="match-role">' + escapeHtml(m.role) + (m.org ? " · " + escapeHtml(m.org) : "") + "</div>" +
         "</div>" +
         '<div class="match-head-side">' +
@@ -741,11 +651,8 @@ function render() {
           (m.flight ? " · " + escapeHtml(m.flight) : "") + (m.live ? "" : " · ~" + m.walk + " min walk") + "</span>" +
         "<span>" + (m.live && m.mode === "upcoming"
           ? "Planning to be at <strong>" + escapeHtml(airport.code) + "</strong> on <strong>" + escapeHtml(formatTravelDate(m.travelDate)) + "</strong>"
-          : "<strong>" + m.overlap + " min</strong> layover overlap") + (m.live ? (m.boardingPassVerified ? " · Boarding pass verified" : m.plannedTrip ? " · Planned trip" : " · Signed in") : " · " + escapeHtml(m.verified) + " verified") + "</span>" +
+          : "<strong>" + m.overlap + " min</strong> layover overlap") + (m.live && m.plannedTrip ? " · Planned trip" : "") + "</span>" +
       "</div>" +
-      (m.linkedinUrl
-        ? '<a class="match-linkedin" href="' + escapeHtml(m.linkedinUrl) + '" target="_blank" rel="noopener noreferrer"><span class="li-icon" aria-hidden="true">in</span>View LinkedIn profile</a>'
-        : "") +
       '<div class="match-tags">' + tags + "</div>" +
       '<div class="match-actions">' +
         '<button type="button" class="btn ' + (sent && m.live ? "btn-secondary open-chat-btn" : sent ? "btn-done" : "btn-primary") + ' suggest-btn">' +
@@ -845,55 +752,6 @@ els.nameInput.addEventListener("input", (e) => {
   }
 });
 els.headlineInput.addEventListener("input", (e) => { state.headline = e.target.value; });
-els.linkedinBtn.addEventListener("click", () => {
-  state.linkedinOpen = !(state.linkedinOpen || state.linkedinUrl);
-  if (state.linkedinUrl) state.linkedinOpen = true;
-  render();
-  if (state.linkedinOpen) {
-    els.linkedinInput.focus();
-    els.linkedinField.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }
-});
-
-async function saveLinkedIn() {
-  const raw = els.linkedinInput.value;
-  const result = normalizeLinkedIn(raw);
-  if (result.error) {
-    setLinkedinStatus("That doesn't look like a LinkedIn profile. Try linkedin.com/in/your-name or just your LinkedIn name.", "error");
-    els.linkedinInput.focus();
-    return;
-  }
-  state.linkedinUrl = result.empty ? "" : result.url;
-  els.linkedinInput.value = state.linkedinUrl ? "linkedin.com/in/" + linkedinSlug(state.linkedinUrl) : "";
-  try { localStorage.setItem("meetport_linkedin", state.linkedinUrl); } catch {}
-  showSavedLinkedIn();
-  render();
-  if (state.user) {
-    try {
-      const d = await api("/api/auth/email", {
-        method: "POST",
-        body: JSON.stringify({ email: state.user.email, linkedin_url: state.linkedinUrl }),
-      });
-      if (d.token) {
-        state.token = d.token;
-        try { localStorage.setItem(TOKEN_KEY, d.token); } catch {}
-      }
-      if (d.user) state.user = d.user;
-      if (state.linkedinUrl) setLinkedinStatus('✓ Saved to your profile: <a href="' + escapeHtml(state.linkedinUrl) + '" target="_blank" rel="noopener noreferrer">linkedin.com/in/' + escapeHtml(linkedinSlug(state.linkedinUrl)) + "</a>", "ok");
-      else setLinkedinStatus("LinkedIn removed from your profile.", "");
-    } catch (e) {
-      setLinkedinStatus(e.message || "Couldn't save your LinkedIn right now. Please try again.", "error");
-    }
-  }
-  render();
-}
-els.linkedinSaveBtn.addEventListener("click", saveLinkedIn);
-els.linkedinInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); saveLinkedIn(); } });
-els.linkedinInput.addEventListener("blur", () => {
-  const result = normalizeLinkedIn(els.linkedinInput.value);
-  if (result.url && result.url !== state.linkedinUrl) saveLinkedIn();
-});
-
 function setOtherStatus(text, kind) {
   els.otherInterestStatus.textContent = text;
   els.otherInterestStatus.classList.toggle("error", kind === "error");
@@ -926,7 +784,6 @@ function addOtherInterest() {
   els.otherInterestInput.focus();
 }
 
-els.phoneBtn.addEventListener("click", () => { state.phone = !state.phone; render(); });
 
 // ---------------------------------------------------------------------------
 // Voice messages (WhatsApp-style audio notes) + voice typing (dictation).
@@ -1417,10 +1274,9 @@ function renderAccount(airport) {
   els.signedInRow.classList.toggle("hidden", !signedIn);
   if (els.emailInput) els.emailInput.disabled = signedIn;
   if (signedIn) {
-    if (state.user.boardingPassVerified) els.signedInBadge.textContent = "✓ Boarding Pass Verified";
-    else if (state.user.plannedTrip) els.signedInBadge.textContent = "✓ Planned Trip · " + (state.user.name || "signed in");
+    if (state.user.plannedTrip) els.signedInBadge.textContent = "✓ Planned Trip · " + (state.user.name || "signed in");
     else if (isPassAccount(state.user)) els.signedInBadge.textContent = "✓ Signed in";
-    else els.signedInBadge.textContent = "✓ Signed in as " + state.user.email;
+    else els.signedInBadge.textContent = "✓ Signed in" + (state.user.name ? " as " + state.user.name : "");
     if (els.emailInput) els.emailInput.value = state.user.email;
   }
   const signedInAs = document.getElementById("setupSignedInAs");
@@ -1447,8 +1303,8 @@ function renderAccount(airport) {
   els.goLiveStatus.classList.remove("live", "scheduled");
   if (!signedIn) {
     els.goLiveStatus.textContent = upcomingMode
-      ? "Join with a boarding pass or plan an upcoming trip to schedule your layover."
-      : "Join with a boarding pass or plan an upcoming trip to appear to travelers at your airport.";
+      ? "Join with your name and airport to schedule your layover."
+      : "Join with your name and airport to appear to travelers at your airport.";
   } else if (upcomingMode) {
     const same = airport && planned.find((l) => l.airport_code === airport.code && l.travel_date === state.travelDate);
     if (same) {
@@ -1482,7 +1338,6 @@ function liveToMatch(t, idx) {
     travelDate: t.travel_date || "",
     userId: t.id,
     live: true,
-    linkedinUrl: normalizeLinkedIn(t.linkedin_url).url || "",
     name: t.name || "Traveler",
     role: t.headline || "Traveler",
     org: "",
@@ -1493,8 +1348,6 @@ function liveToMatch(t, idx) {
     walk: 0,
     overlap: Math.max(30, windowMins - idx * 5),
     score,
-    verified: "",
-    boardingPassVerified: !!t.boardingPassVerified,
     plannedTrip: !!t.plannedTrip,
     availability: t.availability === "busy" ? "busy" : "available",
     windowType: t.window_type || "",
@@ -1588,7 +1441,6 @@ async function signInWithEmail() {
         name: state.name.trim() || undefined,
         headline: state.headline.trim() || undefined,
         interests: state.interests,
-        linkedin_url: state.linkedinUrl || undefined,
       }),
     });
     state.token = data.token;
@@ -1629,7 +1481,7 @@ async function signOut() {
   state.landed = false;
   document.body.classList.remove("show-how");
   if (els.emailInput) els.emailInput.value = "";
-  setSigninStatus("Signed out. Join with a boarding pass or plan an upcoming trip.", false);
+  setSigninStatus("Signed out. Join with your name and airport.", false);
   matchesLoadedFor = {};
   render();
 }
@@ -1646,14 +1498,6 @@ async function refreshMe() {
       if (!state.name && state.user.name) { state.name = state.user.name; els.nameInput.value = state.user.name; }
       if (!state.headline && state.user.headline) { state.headline = state.user.headline; els.headlineInput.value = state.user.headline; }
       if (!state.interests.length && Array.isArray(state.user.interests)) state.interests = state.user.interests.slice();
-      if (!state.linkedinUrl && state.user.linkedin_url) {
-        const li = normalizeLinkedIn(state.user.linkedin_url);
-        if (li.url) {
-          state.linkedinUrl = li.url;
-          els.linkedinInput.value = "linkedin.com/in/" + li.slug;
-          showSavedLinkedIn();
-        }
-      }
     }
     (state.hellos.sent || []).forEach((h) => state.sentIds.add("live-" + h.to_user_id));
     if (state.user) {
@@ -1676,7 +1520,7 @@ async function goLive() {
   const airport = resolveAirport(state.airportQuery);
   if (!airport || airport.pending) return;
   if (!state.user) {
-    setSigninStatus(state.mode === "upcoming" ? "Please join with a boarding pass or plan an upcoming trip first." : "Please join with a boarding pass or plan an upcoming trip first.", true);
+    setSigninStatus(state.mode === "upcoming" ? "Please join with your name and airport first." : "Please join with your name and airport first.", true);
     if (els.emailInput) { els.emailInput.focus(); els.emailInput.scrollIntoView({ behavior: "smooth", block: "center" }); }
     return;
   }
@@ -1691,7 +1535,6 @@ async function goLive() {
         name: state.name.trim() || undefined,
         headline: state.headline.trim() || undefined,
         interests: state.interests,
-        linkedin_url: state.linkedinUrl,
       }),
     }).then((d) => {
       // Re-signing creates a fresh session; keep the newest token.
@@ -1737,7 +1580,7 @@ async function goLive() {
 
 async function sendHello(m, airport) {
   if (!state.user) {
-    setSigninStatus("Please join with a boarding pass or plan an upcoming trip to say hello.", true);
+    setSigninStatus("Please join with your name and airport to say hello.", true);
     if (els.emailInput) els.emailInput.scrollIntoView({ behavior: "smooth", block: "center" });
     return;
   }
@@ -2191,15 +2034,6 @@ window.addEventListener("focus", () => { if (state.token) pollHellos(false); });
 els.otherInterestAdd.addEventListener("click", addOtherInterest);
 els.otherInterestInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addOtherInterest(); } });
 
-try {
-  const savedLi = localStorage.getItem("meetport_linkedin");
-  const li = normalizeLinkedIn(savedLi);
-  if (li.url) {
-    state.linkedinUrl = li.url;
-    els.linkedinInput.value = "linkedin.com/in/" + li.slug;
-    showSavedLinkedIn();
-  }
-} catch {}
 
 if (els.emailSigninBtn) els.emailSigninBtn.addEventListener("click", signInWithEmail);
 if (els.emailInput) els.emailInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); signInWithEmail(); } });
@@ -2490,7 +2324,6 @@ function placeSignin() {
 }
 
 function applyLayout() {
-  updateVerifyButton();
   const signedIn = !!state.user;
   const body = document.body;
   const booting = body.classList.contains("booting") && !signedIn;
@@ -2698,7 +2531,7 @@ applyLayout = function () {
 
 
 // ---------------------------------------------------------------------------
-// Boarding pass join + Plan an upcoming trip
+// Join with name + airport, including an upcoming trip
 // ---------------------------------------------------------------------------
 const DEVICE_KEY = "meetport_device_key";
 
@@ -2732,869 +2565,11 @@ function isPassAccount(user) {
   return !!(user && (user.passAccount || /^(bp|plan)\+[a-z0-9]+@pass\.meetportapp\.com$/i.test(user.email || "")));
 }
 
-function travelerBadgeHtml(verified, planned) {
-  if (verified) return ' <span class="bp-badge verified">Boarding Pass Verified</span>';
+function travelerBadgeHtml(planned) {
   if (planned) return ' <span class="bp-badge planned">Planned Trip</span>';
   return "";
 }
 
-// ---- IATA BCBP (Resolution 792) ----
-const BP_TITLES = new Set(["MR", "MS", "MRS", "MISS", "DR", "MSTR", "PROF", "SIR"]);
-
-function titleCaseName(s) {
-  return String(s || "").toLowerCase().replace(/(^|[\s'-])([a-z])/g, (m, a, b) => a + b.toUpperCase()).trim();
-}
-
-function formatPassengerName(raw) {
-  let s = String(raw || "")
-    .replace(/[^A-Za-z0-9\s/'-]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (!s) return "";
-  const parts = s.split("/").map((p) => p.trim()).filter(Boolean);
-  let last = parts[0] || "";
-  let first = parts.slice(1).join(" ").trim();
-  const cleanTokens = (v) => {
-    const bits = String(v || "")
-      .replace(/[0-9]+/g, " ")
-      .replace(/\s+/g, " ")
-      .trim()
-      .split(" ")
-      .filter((b) => /[A-Za-z]/.test(b));
-    while (bits.length > 1 && BP_TITLES.has(bits[bits.length - 1].replace(/\./g, "").toUpperCase())) bits.pop();
-    if (bits.length === 1 && BP_TITLES.has(bits[0].replace(/\./g, "").toUpperCase())) return "";
-    return bits.join(" ");
-  };
-  last = cleanTokens(last);
-  first = cleanTokens(first);
-  const full = parts.length > 1
-    ? [first, last].filter(Boolean).join(" ")
-    : cleanTokens(s.replace(/\//g, " "));
-  const formatted = titleCaseName(full);
-  const letterCount = (formatted.match(/[A-Za-z]/g) || []).length;
-  return letterCount >= 2 ? formatted : "";
-}
-
-function julianToIso(julian) {
-  const day = parseInt(julian, 10);
-  if (!day || day < 1 || day > 366) return "";
-  const now = new Date();
-  const y = now.getUTCFullYear();
-  let best = null;
-  for (const year of [y - 1, y, y + 1]) {
-    const d = new Date(Date.UTC(year, 0, day));
-    const iso = d.toISOString().slice(0, 10);
-    const diff = Math.abs(d.getTime() - now.getTime());
-    if (!best || diff < best.diff) best = { iso, diff };
-  }
-  return best ? best.iso : "";
-}
-
-function cleanFlight(carrier, num) {
-  const c = String(carrier || "").replace(/\s+/g, "").toUpperCase();
-  let n = String(num || "").replace(/\s+/g, "");
-  n = n.replace(/^0+/, "") || n;
-  if (!c && !n) return "";
-  return (c + (n ? " " + n : "")).trim();
-}
-
-function parseLegAt(s, start) {
-  // start points at the 7-char PNR. Returns leg + next index after mandatory block, or null.
-  if (start < 0 || start + 24 > s.length) return null;
-  const origin = s.slice(start + 7, start + 10).trim().toUpperCase();
-  const dest = s.slice(start + 10, start + 13).trim().toUpperCase();
-  if (!/^[A-Z]{3}$/.test(origin) || !/^[A-Z]{3}$/.test(dest) || origin === dest) return null;
-  let carrier = s.slice(start + 13, start + 16);
-  let flightNum = s.slice(start + 16, start + 21);
-  let julian = s.slice(start + 21, start + 24).trim();
-  let shift = 0;
-  // Some passes shift the 2-letter carrier by 1 char; restore alignment using the 3-digit Julian day.
-  if (!/^\d{3}$/.test(julian)) {
-    for (const delta of [1, -1]) {
-      const j = s.slice(start + 21 + delta, start + 24 + delta).trim();
-      const c = s.slice(start + 13 + delta, start + 16 + delta);
-      if (/^\d{3}$/.test(j) && /[A-Z0-9]/i.test(c)) {
-        shift = delta;
-        carrier = c;
-        flightNum = s.slice(start + 16 + delta, start + 21 + delta);
-        julian = j;
-        break;
-      }
-    }
-  }
-  const carrierClean = carrier.replace(/\s+/g, "");
-  const flightClean = flightNum.replace(/\s+/g, "");
-  if (!/^[A-Z0-9]{2,3}$/.test(carrierClean) && !/^\d{1,5}[A-Z]?$/.test(flightClean)) return null;
-  const varSizeRaw = s.slice(start + 35, start + 37).trim();
-  let varSize = 0;
-  if (/^[0-9A-Fa-f]{2}$/.test(varSizeRaw)) varSize = parseInt(varSizeRaw, 16);
-  // PNR is intentionally not returned or stored.
-  return {
-    origin,
-    dest,
-    flight: cleanFlight(carrier, flightNum),
-    flightDate: /^\d{3}$/.test(julian) ? julianToIso(julian) : "",
-    next: start + 37 + shift + varSize,
-  };
-}
-
-function parseBoardingPass(text) {
-  // Normalize control chars/newlines and allow a small prefix before M[1-9] (e.g. symbology ID).
-  const cleaned = String(text || "")
-    .replace(/[\x00-\x1F\x7F]+/g, "")
-    .trim()
-    .toUpperCase();
-  if (cleaned.length < 30) return null;
-  const startMatch = cleaned.slice(0, 24).match(/M([1-9])/);
-  if (!startMatch) return null;
-  const s = cleaned.slice(startMatch.index);
-  if (s.length < 30) return null;
-
-  const legsWanted = parseInt(s[1], 10) || 1;
-  const rawName = formatPassengerName(s.slice(2, 22));
-  const legs = [];
-
-  // First leg: electronic ticket indicator at index 22, PNR at 23.
-  // If a pass has a truncated/shifted name field, also try nearby alignments before giving up.
-  let firstCursor = 23;
-  let firstLeg = parseLegAt(s, firstCursor);
-  if (!firstLeg) {
-    for (const delta of [-1, 1, -2, 2, -3, 3, -4, 4, -5, 5]) {
-      const cand = parseLegAt(s, 23 + delta);
-      if (cand && cand.flight && cand.flightDate) {
-        firstLeg = cand;
-        firstCursor = 23 + delta;
-        break;
-      }
-    }
-  }
-  if (!firstLeg) {
-    // Last-resort scan for a valid IATA origin+dest+carrier+flight+julian block after the header.
-    const m = s.slice(12).match(/([A-Z]{3})([A-Z]{3})([A-Z0-9]{2}[A-Z0-9 ])([0-9 ]{4,5})(\d{3})/);
-    if (m) {
-      const idx = 12 + m.index - 7;
-      const cand = parseLegAt(s, idx);
-      if (cand && cand.flight) {
-        firstLeg = cand;
-        firstCursor = idx;
-      }
-    }
-  }
-  if (!firstLeg) return null;
-
-  legs.push(firstLeg);
-  let cursor = firstLeg.next;
-  for (let i = 1; i < legsWanted && i < 4; i++) {
-    const leg = parseLegAt(s, cursor);
-    if (!leg) break;
-    legs.push(leg);
-    cursor = leg.next;
-  }
-
-  const airports = [];
-  legs.forEach((l) => {
-    [l.origin, l.dest].forEach((a) => { if (!airports.includes(a)) airports.push(a); });
-  });
-  if (!airports.length) return null;
-
-  // Never reject a valid pass because the name field is messy, truncated, or missing a slash.
-  const fallbackName = (typeof preferredJoinName === "function" ? preferredJoinName() : "") || "Traveler";
-  return {
-    name: rawName || fallbackName,
-    nameFromPass: Boolean(rawName),
-    airports,
-    flight: legs[0].flight,
-    flightDate: legs[0].flightDate,
-    legs: legs.map((l) => ({ origin: l.origin, dest: l.dest, flight: l.flight, flightDate: l.flightDate })),
-  };
-}
-
-// ---- On-device multi-pass decoding (BarcodeDetector + zxing-wasm + legacy ZXing fallback) ----
-const BP_FORMATS_WASM = ["PDF417", "Aztec", "QRCode", "DataMatrix"];
-const BP_FORMATS_NATIVE = ["pdf417", "aztec", "qr_code", "data_matrix"];
-let zxingWasmPromise = null;
-let zxingWasmFailed = false;
-let zxingPromise = null;
-
-function loadZxingWasm() {
-  if (zxingWasmFailed) return Promise.reject(new Error("wasm-disabled"));
-  if (window.ZXingWASM && window.ZXingWASM._mpReady) return Promise.resolve(window.ZXingWASM);
-  if (!zxingWasmPromise) {
-    zxingWasmPromise = new Promise((resolve, reject) => {
-      const done = () => {
-        const W = window.ZXingWASM;
-        if (!W || typeof W.readBarcodes !== "function") {
-          zxingWasmFailed = true;
-          reject(new Error("wasm-missing"));
-          return;
-        }
-        try {
-          W.prepareZXingModule({
-            overrides: {
-              locateFile: (path, prefix) => (path.endsWith(".wasm") ? "vendor/zxing_reader.wasm" : prefix + path),
-            },
-            fireImmediately: true,
-          }).then(() => {
-            W._mpReady = true;
-            resolve(W);
-          }).catch((err) => {
-            zxingWasmFailed = true;
-            reject(err);
-          });
-        } catch (err) {
-          zxingWasmFailed = true;
-          reject(err);
-        }
-      };
-      if (window.ZXingWASM) { done(); return; }
-      const el = document.createElement("script");
-      el.src = "vendor/zxing-wasm.min.js";
-      el.onload = done;
-      el.onerror = () => { zxingWasmFailed = true; reject(new Error("wasm-script")); };
-      document.head.appendChild(el);
-    });
-  }
-  return bpWithTimeout(zxingWasmPromise, 10000).catch((err) => {
-    zxingWasmFailed = true;
-    throw err;
-  });
-}
-
-function loadZxing() {
-  if (window.ZXing) return Promise.resolve(window.ZXing);
-  if (!zxingPromise) {
-    zxingPromise = new Promise((resolve, reject) => {
-      const el = document.createElement("script");
-      el.src = "vendor/zxing.min.js";
-      el.onload = () => resolve(window.ZXing);
-      el.onerror = () => reject(new Error("decoder"));
-      document.head.appendChild(el);
-    });
-  }
-  return bpWithTimeout(zxingPromise, 8000);
-}
-
-async function decodeWithNative(canvas) {
-  if (!("BarcodeDetector" in window)) return [];
-  try {
-    const detector = new BarcodeDetector({ formats: BP_FORMATS_NATIVE });
-    const codes = await bpWithTimeout(detector.detect(canvas), 2000, []);
-    return (codes || []).map((c) => c && c.rawValue).filter(Boolean);
-  } catch {
-    return [];
-  }
-}
-
-async function decodeWithZxingWasm(canvas, opts) {
-  try {
-    const W = await loadZxingWasm();
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    if (!ctx || !canvas.width || !canvas.height) return [];
-    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const readerOpts = Object.assign({
-      formats: BP_FORMATS_WASM,
-      tryHarder: true,
-      tryRotate: true,
-      tryInvert: true,
-      tryDownscale: true,
-      maxNumberOfSymbols: 4,
-    }, opts || {});
-    const results = await W.readBarcodes(imgData, readerOpts);
-    return (results || []).map((r) => r && r.text).filter(Boolean);
-  } catch {
-    return [];
-  }
-}
-
-function decodeWithLegacyZxing(canvas) {
-  return loadZxing().then((Z) => {
-    const hints = new Map();
-    hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [
-      Z.BarcodeFormat.PDF_417,
-      Z.BarcodeFormat.AZTEC,
-      Z.BarcodeFormat.QR_CODE,
-      Z.BarcodeFormat.DATA_MATRIX,
-    ]);
-    hints.set(Z.DecodeHintType.TRY_HARDER, true);
-    const reader = new Z.MultiFormatReader();
-    reader.setHints(hints);
-    const source = new Z.HTMLCanvasElementLuminanceSource(canvas);
-    const attempts = [
-      () => new Z.BinaryBitmap(new Z.HybridBinarizer(source)),
-      () => new Z.BinaryBitmap(new Z.GlobalHistogramBinarizer(source)),
-    ];
-    for (const make of attempts) {
-      try {
-        const result = reader.decode(make());
-        if (result && result.getText()) return [result.getText()];
-      } catch {}
-      try { reader.reset(); } catch {}
-    }
-    return [];
-  }).catch(() => []);
-}
-
-function pickBestCandidate(texts) {
-  let fallback = "";
-  for (const t of texts) {
-    if (!t) continue;
-    if (parseBoardingPass(t)) return { text: t, isBp: true };
-    if (!fallback) fallback = t;
-  }
-  return { text: fallback, isBp: false };
-}
-
-async function decodeCanvas(canvas, opts) {
-  let fallback = "";
-  const nativeTexts = await decodeWithNative(canvas);
-  const nBest = pickBestCandidate(nativeTexts);
-  if (nBest.isBp) return nBest.text;
-  if (nBest.text && !fallback) fallback = nBest.text;
-
-  const wasmTexts = await decodeWithZxingWasm(canvas, opts);
-  const wBest = pickBestCandidate(wasmTexts);
-  if (wBest.isBp) return wBest.text;
-  if (wBest.text && !fallback) fallback = wBest.text;
-
-  if (zxingWasmFailed || (opts && opts.forceLegacy)) {
-    const legacyTexts = await decodeWithLegacyZxing(canvas);
-    const lBest = pickBestCandidate(legacyTexts);
-    if (lBest.isBp) return lBest.text;
-    if (lBest.text && !fallback) fallback = lBest.text;
-  }
-  return fallback;
-}
-
-function drawRegionToCanvas(source, sx, sy, sw, sh, maxDim, scaleUp) {
-  const canvas = document.createElement("canvas");
-  const mult = scaleUp || 1;
-  const targetW = sw * mult;
-  const targetH = sh * mult;
-  const limit = maxDim || 1800;
-  const scale = Math.min(1, limit / Math.max(targetW, targetH));
-  canvas.width = Math.max(1, Math.round(targetW * scale));
-  canvas.height = Math.max(1, Math.round(targetH * scale));
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(source, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
-  return canvas;
-}
-
-function drawToCanvas(source, w, h, maxDim) {
-  return drawRegionToCanvas(source, 0, 0, w, h, maxDim || 1800, 1);
-}
-
-function rotateCanvas(src, deg) {
-  const canvas = document.createElement("canvas");
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (deg === 90 || deg === 270) {
-    canvas.width = src.height;
-    canvas.height = src.width;
-  } else {
-    canvas.width = src.width;
-    canvas.height = src.height;
-  }
-  ctx.translate(canvas.width / 2, canvas.height / 2);
-  ctx.rotate((deg * Math.PI) / 180);
-  ctx.drawImage(src, -src.width / 2, -src.height / 2);
-  return canvas;
-}
-
-function enhanceForBarcode(src) {
-  // Grayscale + percentile contrast stretch + 3x3 unsharp mask to recover blurry/low-contrast barcodes.
-  const w = src.width;
-  const h = src.height;
-  const out = document.createElement("canvas");
-  out.width = w;
-  out.height = h;
-  const sctx = src.getContext("2d", { willReadFrequently: true });
-  const octx = out.getContext("2d", { willReadFrequently: true });
-  const img = sctx.getImageData(0, 0, w, h);
-  const d = img.data;
-  const n = w * h;
-  const gray = new Uint8Array(n);
-  const hist = new Uint32Array(256);
-  for (let i = 0, p = 0; i < n; i++, p += 4) {
-    const g = (d[p] * 77 + d[p + 1] * 150 + d[p + 2] * 29) >> 8;
-    gray[i] = g;
-    hist[g]++;
-  }
-  // 2%..98% contrast stretch
-  const lowCut = Math.floor(n * 0.02);
-  const highCut = Math.floor(n * 0.98);
-  let acc = 0, lo = 0, hi = 255;
-  for (let i = 0; i < 256; i++) {
-    acc += hist[i];
-    if (acc >= lowCut) { lo = i; break; }
-  }
-  acc = 0;
-  for (let i = 0; i < 256; i++) {
-    acc += hist[i];
-    if (acc >= highCut) { hi = i; break; }
-  }
-  const span = Math.max(16, hi - lo);
-  const stretched = new Uint8Array(n);
-  for (let i = 0; i < n; i++) {
-    let v = Math.round(((gray[i] - lo) * 255) / span);
-    if (v < 0) v = 0;
-    else if (v > 255) v = 255;
-    stretched[i] = v;
-  }
-  // 3x3 sharpening kernel (unsharp mask)
-  const outImg = octx.createImageData(w, h);
-  const od = outImg.data;
-  for (let y = 0; y < h; y++) {
-    const y0 = y > 0 ? y - 1 : 0;
-    const y2 = y < h - 1 ? y + 1 : h - 1;
-    for (let x = 0; x < w; x++) {
-      const x0 = x > 0 ? x - 1 : 0;
-      const x2 = x < w - 1 ? x + 1 : w - 1;
-      const idx = y * w + x;
-      const c = stretched[idx];
-      const blur = (
-        stretched[y0 * w + x0] + stretched[y0 * w + x] + stretched[y0 * w + x2] +
-        stretched[y * w + x0]  + c                     + stretched[y * w + x2] +
-        stretched[y2 * w + x0] + stretched[y2 * w + x] + stretched[y2 * w + x2]
-      ) / 9;
-      let sharp = Math.round(c + (c - blur) * 1.45);
-      if (sharp < 0) sharp = 0;
-      else if (sharp > 255) sharp = 255;
-      const p = idx * 4;
-      od[p] = sharp;
-      od[p + 1] = sharp;
-      od[p + 2] = sharp;
-      od[p + 3] = 255;
-    }
-  }
-  octx.putImageData(outImg, 0, 0);
-  return out;
-}
-
-let bpTiltIndex = 0;
-async function decodeFrameFast(video) {
-  const w = video.videoWidth;
-  const h = video.videoHeight;
-  if (!w || !h) return "";
-  // 1. Full frame
-  const full = drawToCanvas(video, w, h, 1400);
-  const t1 = await decodeCanvas(full);
-  if (t1 && parseBoardingPass(t1)) { bpRelease(full); return t1; }
-  // 2. Center 72% crop (matches the visual scan guide)
-  const cw = Math.round(w * 0.72);
-  const ch = Math.round(h * 0.72);
-  const cx = Math.round((w - cw) / 2);
-  const cy = Math.round((h - ch) / 2);
-  const center = drawRegionToCanvas(video, cx, cy, cw, ch, 1200, 1);
-  const t2 = await decodeCanvas(center);
-  bpRelease(center);
-  if (t2 && parseBoardingPass(t2)) { bpRelease(full); return t2; }
-  const tilts = [6, -6, 12, -12];
-  const tilted = tiltCanvas(full, tilts[bpTiltIndex++ % tilts.length]);
-  bpRelease(full);
-  const t3 = await decodeCanvas(tilted);
-  bpRelease(tilted);
-  if (t3 && parseBoardingPass(t3)) return t3;
-  return "";
-}
-
-function bpWithTimeout(promise, ms, fallback) {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("bp-timeout")), ms);
-    Promise.resolve(promise).then(
-      (value) => { clearTimeout(timer); resolve(value); },
-      (err) => { clearTimeout(timer); reject(err); }
-    );
-  }).catch((err) => {
-    if (fallback !== undefined) return fallback;
-    throw err;
-  });
-}
-
-function bpYield() {
-  return new Promise((resolve) => setTimeout(resolve, 16));
-}
-
-function bpRelease(canvas) {
-  if (canvas) { canvas.width = 0; canvas.height = 0; }
-}
-
-function tiltCanvas(src, deg) {
-  const rad = (deg * Math.PI) / 180;
-  const cos = Math.abs(Math.cos(rad));
-  const sin = Math.abs(Math.sin(rad));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.ceil(src.width * cos + src.height * sin);
-  canvas.height = Math.ceil(src.width * sin + src.height * cos);
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.translate(canvas.width / 2, canvas.height / 2);
-  ctx.rotate(rad);
-  ctx.drawImage(src, -src.width / 2, -src.height / 2);
-  return canvas;
-}
-
-async function decodeSourceDeep(source, w, h, budgetMs) {
-  if (!w || !h) return "";
-  const deadline = Date.now() + (budgetMs || 8000);
-  let nonBpFallback = "";
-  const keep = [];
-  const hold = (c) => { keep.push(c); return c; };
-  let done = "";
-  const attempt = async (make, opts, release) => {
-    if (done || Date.now() > deadline) return false;
-    await bpYield();
-    let canvas = null;
-    try {
-      canvas = make();
-      const t = await bpWithTimeout(decodeCanvas(canvas, opts), 6000, "");
-      if (t && parseBoardingPass(t)) { done = t; return true; }
-      if (t && !nonBpFallback) nonBpFallback = t;
-    } catch (err) {
-      // Skip a pass that the device cannot allocate or draw.
-    } finally {
-      if (release !== false && canvas) bpRelease(canvas);
-    }
-    return false;
-  };
-
-  try {
-    const full = hold(drawToCanvas(source, w, h, 1800));
-    await attempt(() => full, null, false);
-    if (done) return done;
-
-    const mid = hold(drawToCanvas(full, full.width, full.height, 1400));
-
-    // Hand-held photos of paper passes are often a few degrees off level, which
-    // PDF417 readers cannot handle on their own.
-    for (const deg of [5, -5, 10, -10, 15, -15]) {
-      if (await attempt(() => tiltCanvas(mid, deg))) return done;
-    }
-
-    const cw = Math.round(w * 0.70), ch = Math.round(h * 0.70);
-    const center = hold(drawRegionToCanvas(source, Math.round((w - cw) / 2), Math.round((h - ch) / 2), cw, ch, 1400, 1));
-    await attempt(() => center, null, false);
-    if (done) return done;
-
-    const lh = Math.round(h * 0.55);
-    const lower = hold(drawRegionToCanvas(source, 0, h - lh, w, lh, 1400, 1));
-    await attempt(() => lower, null, false);
-    if (done) return done;
-
-    if (Date.now() < deadline) {
-      await bpYield();
-      const sharp = hold(enhanceForBarcode(mid));
-      await attempt(() => sharp, null, false);
-      if (done) return done;
-      await attempt(() => sharp, { tryDenoise: true, binarizer: "GlobalHistogram" }, false);
-      if (done) return done;
-    }
-
-    if (await attempt(() => enhanceForBarcode(center))) return done;
-    if (await attempt(() => enhanceForBarcode(lower))) return done;
-
-    for (const deg of [20, -20, 25, -25, 30, -30]) {
-      if (await attempt(() => tiltCanvas(mid, deg))) return done;
-    }
-
-    for (const deg of [7.5, -7.5]) {
-      if (await attempt(() => tiltCanvas(full, deg))) return done;
-    }
-
-    if (Math.max(w, h) > 2000) {
-      // Look for a smaller barcode inside the full-resolution photo.
-      const tw = Math.round(w * 0.6), th = Math.round(h * 0.6);
-      for (const [x, y] of [[0, 0], [w - tw, 0], [0, h - th], [w - tw, h - th]]) {
-        if (await attempt(() => drawRegionToCanvas(source, x, y, tw, th, 1400, 1))) return done;
-      }
-    }
-
-    if (await attempt(() => center, { tryDenoise: true, binarizer: "GlobalHistogram" }, false)) return done;
-
-    if (zxingWasmFailed) {
-      for (const deg of [90, 270]) {
-        if (await attempt(() => rotateCanvas(mid, deg))) return done;
-      }
-    }
-    return nonBpFallback;
-  } finally {
-    keep.forEach(bpRelease);
-  }
-}
-
-async function decodeImageFile(file, budgetMs) {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await bpWithTimeout(new Promise((resolve, reject) => {
-      const im = new Image();
-      im.onload = () => resolve(im);
-      im.onerror = () => reject(new Error("bp-image"));
-      im.src = url;
-    }), 10000);
-    return await decodeSourceDeep(img, img.naturalWidth || img.width, img.naturalHeight || img.height, budgetMs);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-
-// ---- UI state ----
-const bpState = { parsed: null, airport: "", stream: null, timer: null, upgrade: false, scanning: false, capturing: false, reading: false, run: 0 };
-
-function bpEls(upgrade) {
-  if (upgrade) {
-    return {
-      camera: $("verifyCamera"), video: $("verifyVideo"), status: $("verifyScanStatus"),
-      capture: $("verifyCaptureBtn"), nativeCamBtn: $("verifyNativeCamBtn"), nativeCamInput: $("verifyNativeCamInput"),
-      error: $("verifyError"), confirm: $("verifyConfirm"), name: $("verifyName"),
-      flight: $("verifyFlight"), airports: $("verifyAirports"), gate: null, join: $("verifyJoinBtn"),
-    };
-  }
-  return {
-    camera: $("bpCamera"), video: $("bpVideo"), status: $("bpScanStatus"),
-    capture: $("bpCaptureBtn"), nativeCamBtn: $("bpNativeCamBtn"), nativeCamInput: $("passNativeCamInput"),
-    error: $("bpError"), confirm: $("bpConfirm"), name: $("bpName"),
-    flight: $("bpFlight"), airports: $("bpAirports"), gate: $("bpGate"), join: $("bottomJoinBtn"),
-  };
-}
-
-function showBpError(upgrade, msg) {
-  const e = bpEls(upgrade).error;
-  if (!e) return;
-  e.textContent = msg || "";
-  e.classList.toggle("hidden", !msg);
-  if (msg) bpReveal(e);
-}
-
-function setBpStatus(upgrade, msg) {
-  const s = bpEls(upgrade).status;
-  if (s) s.textContent = msg || "";
-}
-
-function cancelBpWork() {
-  bpState.run++;
-  bpState.reading = false;
-  setBpBusy(true, false);
-  setBpBusy(false, false);
-}
-
-function stopBpCamera() {
-  if (bpState.capturing || bpState.reading) cancelBpWork();
-  bpState.scanning = false;
-  bpState.capturing = false;
-  clearTimeout(bpState.timer);
-  bpState.timer = null;
-  if (bpState.stream) {
-    bpState.stream.getTracks().forEach((t) => t.stop());
-    bpState.stream = null;
-  }
-  ["bpCamera", "verifyCamera"].forEach((id) => { const el = $(id); if (el) el.classList.add("hidden"); });
-  ["bpVideo", "verifyVideo"].forEach((id) => { const v = $(id); if (v) v.srcObject = null; });
-  ["bpCaptureBtn", "verifyCaptureBtn"].forEach((id) => {
-    const b = $(id);
-    if (b) { b.disabled = false; b.textContent = "Take Photo"; }
-  });
-}
-
-function renderBpConfirm(upgrade) {
-  const ui = bpEls(upgrade);
-  const p = bpState.parsed;
-  if (!ui.confirm || !p) return;
-  const typedName = typeof preferredJoinName === "function" ? preferredJoinName() : "";
-  const displayName = typedName || (p.nameFromPass ? p.name : "") || p.name || "Traveler";
-  if ("value" in ui.name && ui.name.tagName === "INPUT") ui.name.value = displayName;
-  else ui.name.textContent = displayName;
-  ui.flight.textContent = p.flight || "—";
-  ui.airports.innerHTML = "";
-  p.airports.forEach((code) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "bp-chip";
-    b.textContent = code;
-    b.setAttribute("aria-pressed", String(code === bpState.airport));
-    b.addEventListener("click", () => {
-      bpState.airport = code;
-      renderBpConfirm(upgrade);
-    });
-    ui.airports.appendChild(b);
-  });
-  const wasHidden = ui.confirm.classList.contains("hidden");
-  ui.confirm.classList.remove("hidden");
-  if (wasHidden) bpReveal(ui.confirm);
-}
-
-const BP_NOT_BOARDING_PASS_MSG = "That barcode isn't an airline boarding pass — point at the PDF417 or Aztec barcode on your boarding pass.";
-const BP_NOT_FOUND_MSG = "We couldn't read a boarding pass barcode in that photo. Try a screenshot of your mobile boarding pass, or take a close, straight, well-lit photo with the barcode filling the frame.";
-
-function handleDecodedText(text, upgrade) {
-  const parsed = parseBoardingPass(text);
-  if (!parsed) {
-    showBpError(upgrade, text ? BP_NOT_BOARDING_PASS_MSG : BP_NOT_FOUND_MSG);
-    return false;
-  }
-  stopBpCamera();
-  bpState.reading = false;
-  setBpBusy(upgrade, false);
-  bpState.parsed = parsed;
-  bpState.airport = parsed.airports[0] || "";
-  if (upgrade) {
-    const current = (state.liveLayover && state.liveLayover.airport_code) || ((resolveAirport(state.airportQuery || "") || {}).code) || "";
-    if (current && parsed.airports.includes(current)) bpState.airport = current;
-  }
-  if (!upgrade) {
-    const typed = document.getElementById("planAirport");
-    const resolved = typed && typed.value.trim() ? resolveAirport(typed.value) : null;
-    if (resolved && resolved.code && parsed.airports.includes(resolved.code)) bpState.airport = resolved.code;
-  }
-  bpState.upgrade = upgrade;
-  showBpError(upgrade, "");
-  renderBpConfirm(upgrade);
-  return true;
-}
-
-async function startBpCamera(upgrade) {
-  const ui = bpEls(upgrade);
-  if (bpState.reading) return;
-  showBpError(upgrade, "");
-  if (ui.confirm) ui.confirm.classList.add("hidden");
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    showBpError(upgrade, "Camera isn't available here. Use Upload Photo instead.");
-    return;
-  }
-  try {
-    stopBpCamera();
-    // Pre-warm WASM decoder in the background while camera opens.
-    loadZxingWasm().catch(() => {});
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: {
-        facingMode: { ideal: "environment" },
-        width: { ideal: 1920 },
-        height: { ideal: 1080 },
-      },
-      audio: false,
-    });
-    const track = stream.getVideoTracks && stream.getVideoTracks()[0];
-    if (track && typeof track.applyConstraints === "function") {
-      track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(() => {});
-    }
-    bpState.stream = stream;
-    bpState.scanning = true;
-    bpState.upgrade = upgrade;
-    ui.video.srcObject = stream;
-    ui.video.setAttribute("playsinline", "true");
-    ui.camera.classList.remove("hidden");
-    await bpWithTimeout(ui.video.play(), 3000, null);
-    setBpStatus(upgrade, BP_IDLE_STATUS);
-    bpReveal(ui.camera);
-    const tick = async () => {
-      if (!bpState.scanning || bpState.stream !== stream) return;
-      if (!bpState.capturing && ui.video.videoWidth) {
-        const text = await decodeFrameFast(ui.video).catch(() => "");
-        if (bpState.stream === stream && bpState.scanning && !bpState.capturing && text && handleDecodedText(text, upgrade)) return;
-      }
-      if (bpState.scanning && bpState.stream === stream) bpState.timer = setTimeout(tick, 380);
-    };
-    bpState.timer = setTimeout(tick, 450);
-  } catch {
-    showBpError(upgrade, "Couldn't open the camera. Tap Upload Photo or allow camera access in your browser.");
-  }
-}
-
-const BP_IDLE_STATUS = "Point at the barcode — scanning automatically, or tap Take Photo";
-
-function setBpBusy(upgrade, busy) {
-  const el = $(upgrade ? "verifyReading" : "bpReading");
-  if (el) {
-    el.classList.toggle("hidden", !busy);
-    if (busy) bpReveal(el);
-  }
-  const ids = upgrade ? ["verifyScanBtn", "verifyUploadBtn"] : ["scanPassBtn", "uploadPassBtn"];
-  ids.forEach((id) => { const b = $(id); if (b) b.disabled = busy; });
-}
-
-function bpReveal(el) {
-  if (!el || typeof el.scrollIntoView !== "function") return;
-  requestAnimationFrame(() => {
-    try { el.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch { el.scrollIntoView(); }
-  });
-}
-
-async function captureBpPhoto(upgrade) {
-  const ui = bpEls(upgrade);
-  if (bpState.capturing || bpState.reading || !bpState.stream) return;
-  const run = ++bpState.run;
-  bpState.capturing = true;
-  showBpError(upgrade, "");
-  if (ui.capture) { ui.capture.disabled = true; ui.capture.textContent = "Reading boarding pass…"; }
-  setBpStatus(upgrade, "Reading boarding pass…");
-  let frame = null;
-  try {
-    // Freeze the current frame right away so later processing sees what was framed.
-    if (ui.video && ui.video.videoWidth) frame = drawToCanvas(ui.video, ui.video.videoWidth, ui.video.videoHeight, 1920);
-    await bpYield();
-    let text = frame ? (await decodeCanvas(frame)) : "";
-    if (run !== bpState.run) return;
-    const track = bpState.stream && bpState.stream.getVideoTracks && bpState.stream.getVideoTracks()[0];
-    let still = null;
-    if (!parseBoardingPass(text) && track && typeof window.ImageCapture === "function") {
-      try { still = await bpWithTimeout(new window.ImageCapture(track).takePhoto(), 2500, null); } catch {}
-    }
-    if (run !== bpState.run) return;
-    if (!parseBoardingPass(text)) {
-      let more = "";
-      if (still) {
-        try { more = await decodeImageFile(still, 7000); } catch { still = null; }
-      }
-      if (!still && frame && run === bpState.run) more = await decodeSourceDeep(frame, frame.width, frame.height, 7000);
-      if (more && (parseBoardingPass(more) || !text)) text = more;
-    }
-    if (run !== bpState.run) return;
-    if (text && parseBoardingPass(text) && handleDecodedText(text, upgrade)) return;
-    setBpStatus(upgrade, "Couldn't read that photo. Move closer to the barcode and tap Take Photo again.");
-    showBpError(upgrade, text ? BP_NOT_BOARDING_PASS_MSG : BP_NOT_FOUND_MSG);
-  } catch {
-    if (run === bpState.run) {
-      setBpStatus(upgrade, "Couldn't read that photo. Move closer to the barcode and tap Take Photo again.");
-      showBpError(upgrade, BP_NOT_FOUND_MSG);
-    }
-  } finally {
-    if (frame) bpRelease(frame);
-    if (run === bpState.run) {
-      bpState.capturing = false;
-      if (ui.capture) { ui.capture.disabled = false; ui.capture.textContent = "Take Photo"; }
-    }
-  }
-}
-
-async function handlePassFile(file, upgrade) {
-  if (!file) return;
-  if (bpState.reading) return;
-  stopBpCamera();
-  const run = ++bpState.run;
-  const ui = bpEls(upgrade);
-  bpState.reading = true;
-  bpState.parsed = null;
-  if (ui.confirm) ui.confirm.classList.add("hidden");
-  showBpError(upgrade, "");
-  setBpBusy(upgrade, true);
-  try {
-    await bpYield();
-    const text = await decodeImageFile(file);
-    if (run !== bpState.run) return;
-    setBpBusy(upgrade, false);
-    handleDecodedText(text, upgrade);
-  } catch (err) {
-    if (run !== bpState.run) return;
-    setBpBusy(upgrade, false);
-    showBpError(upgrade, "We couldn't open that photo. Please choose a screenshot or a JPEG/PNG image of your boarding pass.");
-  } finally {
-    setBpStatus(upgrade, BP_IDLE_STATUS);
-    if (run === bpState.run) {
-      bpState.reading = false;
-      setBpBusy(upgrade, false);
-    }
-  }
-}
 
 function applySignedInSession(data) {
   state.token = data.token;
@@ -3608,90 +2583,6 @@ function applySignedInSession(data) {
   }
   matchesLoadedFor = {};
   state.landed = false;
-}
-
-async function joinWithBoardingPass(upgrade) {
-  if (!upgrade && !requireAge()) return;
-  const p = bpState.parsed;
-  if (!p || !bpState.airport) return;
-  const ui = bpEls(upgrade);
-  const gate = ui.gate ? ui.gate.value.trim() : "";
-  const today = new Date().toISOString().slice(0, 10);
-  let mode = "live";
-  if (!upgrade && p.flightDate && p.flightDate > today) mode = "upcoming";
-  if (upgrade) mode = "live";
-  if (ui.join) {
-    if (ui.join.disabled) return;
-    ui.join.disabled = true; ui.join.textContent = upgrade ? "Verifying…" : "Joining…";
-  }
-  showBpError(upgrade, "");
-  const controller = typeof AbortController === "function" ? new AbortController() : null;
-  const timer = setTimeout(() => { if (controller) controller.abort(); }, 15000);
-  try {
-    const data = await api("/api/auth/boarding-pass", {
-      method: "POST",
-      signal: controller ? controller.signal : undefined,
-      body: JSON.stringify({
-        name: (upgrade ? p.name : (($("bpName") && $("bpName").value.trim()) || preferredJoinName() || p.name)),
-        airport: bpState.airport,
-        flightNumber: p.flight || undefined,
-        layoverDate: p.flightDate || undefined,
-        mode,
-        gate: gate || undefined,
-        deviceKey: getDeviceKey(),
-        ageConfirmed: true,
-      }),
-    });
-    clearTimeout(timer);
-    applySignedInSession(data);
-    state.airportQuery = bpState.airport;
-    if (els.airportInput) els.airportInput.value = bpState.airport;
-    if (p.flight) { state.flight = p.flight; if (els.flightInput) els.flightInput.value = p.flight; }
-    if (gate) { state.gate = gate; if (els.gateInput) els.gateInput.value = gate; }
-    state.mode = mode;
-    state.matchFilter = mode === "upcoming" ? "upcoming" : "live";
-    if (mode === "upcoming" && p.flightDate) state.travelDate = p.flightDate;
-    stopBpCamera();
-    closeVerifyModal();
-    await bpWithTimeout(refreshMe(), 10000, null);
-    state.activeTab = "matches";
-    render();
-  } catch (e) {
-    const msg = e && e.name === "AbortError" ? "This is taking longer than expected. Check your connection and try again." : (e && e.message);
-    showBpError(upgrade, msg || "Couldn't join right now. Please try again.");
-  } finally {
-    clearTimeout(timer);
-    if (ui.join) {
-      ui.join.disabled = false;
-      ui.join.textContent = upgrade ? "Verify & Go Live" : "Join";
-    }
-  }
-}
-
-function openVerifyModal() {
-  const m = $("verifyModal");
-  if (!m) return;
-  cancelBpWork();
-  bpState.parsed = null;
-  loadZxingWasm().catch(() => {});
-  m.classList.remove("hidden");
-  showBpError(true, "");
-  const c = $("verifyConfirm");
-  if (c) c.classList.add("hidden");
-}
-
-function closeVerifyModal() {
-  cancelBpWork();
-  stopBpCamera();
-  const m = $("verifyModal");
-  if (m) m.classList.add("hidden");
-}
-
-function updateVerifyButton() {
-  const btn = $("verifyPassBtn");
-  if (!btn) return;
-  const show = !!(state.user && !state.user.boardingPassVerified);
-  btn.classList.toggle("hidden", !show);
 }
 
 async function joinPlannedTrip(e) {
@@ -3747,59 +2638,7 @@ function meetupPrompt(c) {
   return "Want to meet ahead of time? I'll be at " + airport + when + ". Could we pick a time and a café or gate area?";
 }
 
-function bindBoardingPassUi() {
-  const scan = $("scanPassBtn");
-  if (!scan) return;
-  scan.addEventListener("click", () => startBpCamera(false));
-  $("uploadPassBtn").addEventListener("click", () => $("passFileInput").click());
-  $("passFileInput").addEventListener("change", (e) => {
-    const f = e.target.files && e.target.files[0];
-    handlePassFile(f, false);
-    e.target.value = "";
-  });
-  $("stopScanBtn").addEventListener("click", stopBpCamera);
-  if ($("bpCaptureBtn")) $("bpCaptureBtn").addEventListener("click", () => captureBpPhoto(false));
-  if ($("bpNativeCamBtn") && $("passNativeCamInput")) {
-    $("bpNativeCamBtn").addEventListener("click", () => $("passNativeCamInput").click());
-    $("passNativeCamInput").addEventListener("change", (e) => {
-      const f = e.target.files && e.target.files[0];
-      handlePassFile(f, false);
-      e.target.value = "";
-    });
-  }
-  
-  $("bpConfirmCancel").addEventListener("click", () => {
-    bpState.parsed = null;
-    $("bpConfirm").classList.add("hidden");
-  });
-  if ($("emailFallbackBtn")) $("emailFallbackBtn").addEventListener("click", () => {
-    const box = $("emailFallback");
-    const open = box.classList.toggle("hidden") === false;
-    $("emailFallbackBtn").setAttribute("aria-expanded", String(open));
-    if (open && els.emailInput) els.emailInput.focus();
-  });
-  const verifyBtn = $("verifyPassBtn");
-  if (verifyBtn) verifyBtn.addEventListener("click", openVerifyModal);
-  $("verifyCloseBtn").addEventListener("click", closeVerifyModal);
-  $("verifyScanBtn").addEventListener("click", () => startBpCamera(true));
-  $("verifyUploadBtn").addEventListener("click", () => $("verifyFileInput").click());
-  $("verifyFileInput").addEventListener("change", (e) => {
-    const f = e.target.files && e.target.files[0];
-    handlePassFile(f, true);
-    e.target.value = "";
-  });
-  $("verifyStopBtn").addEventListener("click", stopBpCamera);
-  if ($("verifyCaptureBtn")) $("verifyCaptureBtn").addEventListener("click", () => captureBpPhoto(true));
-  if ($("verifyNativeCamBtn") && $("verifyNativeCamInput")) {
-    $("verifyNativeCamBtn").addEventListener("click", () => $("verifyNativeCamInput").click());
-    $("verifyNativeCamInput").addEventListener("change", (e) => {
-      const f = e.target.files && e.target.files[0];
-      handlePassFile(f, true);
-      e.target.value = "";
-    });
-  }
-  $("verifyJoinBtn").addEventListener("click", () => joinWithBoardingPass(true));
-
+function bindMeetupSuggest() {
   const threadRoot = els.threadView;
   if (threadRoot) {
     threadRoot.addEventListener("click", (e) => {
@@ -3821,16 +2660,10 @@ function bindBoardingPassUi() {
   }
 }
 
-bindBoardingPassUi();
+bindMeetupSuggest();
 
 
 async function bottomJoin() {
-  const confirm = document.getElementById("bpConfirm");
-  const scanned = joinMode !== "upcoming" && confirm && !confirm.classList.contains("hidden") && bpState.parsed && !bpState.upgrade;
-  if (scanned) {
-    await withJoinAgreement(() => joinWithBoardingPass(false));
-    return;
-  }
   const form = document.getElementById("planTripForm");
   const airportEl = document.getElementById("planAirport");
   const name = preferredJoinName();
@@ -3938,17 +2771,8 @@ function setJoinMode(mode) {
   if (upBtn) upBtn.setAttribute("aria-selected", String(upcoming));
   const dateField = document.getElementById("joinTravelDateField");
   if (dateField) dateField.classList.toggle("hidden", !upcoming);
-  const pass = document.getElementById("airportPassBlock");
-  if (pass) pass.classList.toggle("hidden", upcoming);
   const note = document.getElementById("upcomingNote");
   if (note) note.classList.toggle("hidden", !upcoming);
-  if (upcoming) {
-    stopBpCamera();
-    const confirm = document.getElementById("bpConfirm");
-    if (confirm) confirm.classList.add("hidden");
-    const cam = document.getElementById("bpCamera");
-    if (cam) cam.classList.add("hidden");
-  }
 }
 (function bindJoinMode() {
   const nowBtn = document.getElementById("joinModeNowBtn");
