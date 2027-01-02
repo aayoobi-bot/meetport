@@ -27,7 +27,7 @@
 
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=20261228s" />
+  <link rel="stylesheet" href="styles.css?v=20270102a" />
 </head>
 <body>
   <header class="topbar">
@@ -87,6 +87,10 @@
         <svg class="icon-off" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9l5 6"/><path d="M21 9l-5 6"/></svg>
         <span class="concierge-speak-text">Speak replies</span>
       </button>
+      <label class="concierge-lang" for="conciergeLang" title="MeetPort AI language">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/></svg>
+        <select id="conciergeLang" class="concierge-lang-select" aria-label="MeetPort AI language"><option value="auto">Auto</option><option value="en-US">English</option><option value="es-ES">Español</option><option value="fr-FR">Français</option><option value="pt-BR">Português</option><option value="de-DE">Deutsch</option><option value="it-IT">Italiano</option><option value="ar-SA">العربية</option><option value="tr-TR">Türkçe</option><option value="ru-RU">Русский</option><option value="uz-UZ">Oʻzbekcha</option><option value="zh-CN">中文</option><option value="ja-JP">日本語</option><option value="ko-KR">한국어</option><option value="hi-IN">हिन्दी</option></select>
+      </label>
       <button type="button" id="conciergeClose" class="concierge-close" aria-label="Close MeetPort AI">&times;</button>
     </header>
     <div id="conciergeLog" class="concierge-log" role="log" aria-live="polite" aria-relevant="additions">
@@ -147,6 +151,6 @@
     </div>
   </section>
 
-  <script src="/meetport-ai.js?v=20261228s"></script>
+  <script src="/meetport-ai.js?v=20270102a"></script>
 </body>
 </html>

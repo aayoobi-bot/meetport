@@ -15,6 +15,48 @@
   const sendBtn = document.getElementById("conciergeSend");
   const statusEl = document.getElementById("conciergeStatus");
 
+  // ---- Language: Auto follows the traveler's browser language; 14 languages in the picker ----
+  const AI_LANGS = [
+    ["auto", "Auto"], ["en-US", "English"], ["es-ES", "Español"], ["fr-FR", "Français"], ["pt-BR", "Português"],
+    ["de-DE", "Deutsch"], ["it-IT", "Italiano"], ["ar-SA", "العربية"], ["tr-TR", "Türkçe"], ["ru-RU", "Русский"],
+    ["uz-UZ", "Oʻzbekcha"], ["zh-CN", "中文"], ["ja-JP", "日本語"], ["ko-KR", "한국어"], ["hi-IN", "हिन्दी"],
+  ];
+  const langSelect = document.getElementById("conciergeLang");
+  function langBase(code) { return String(code || "").replace("_", "-").toLowerCase().split("-")[0]; }
+  function supportedLang(code) {
+    const b = langBase(code);
+    const hit = AI_LANGS.find(([v]) => v !== "auto" && langBase(v) === b);
+    return hit ? hit[0] : "";
+  }
+  function browserLang() {
+    const list = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language];
+    for (const l of list) { const s = supportedLang(l); if (s) return s; }
+    return "en-US";
+  }
+  let langChoice = "auto";
+  let langSaved = false;
+  try { const v = localStorage.getItem("meetport_ai_lang"); if (v && AI_LANGS.some(([x]) => x === v)) { langChoice = v; langSaved = true; } } catch {}
+  // Default: the traveler's browser language (falls back to Auto when it isn't one of the 14).
+  if (!langSaved) {
+    const list = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language];
+    langChoice = "auto";
+    for (const l of list) { const s = supportedLang(l); if (s) { langChoice = s; break; } }
+  }
+  let lastReplyLang = "";
+  function listenLang() { return langChoice === "auto" ? (navigator.language || browserLang() || "en-US") : langChoice; }
+  function requestLang() { return langChoice === "auto" ? "auto" : langChoice; }
+  function speakLang() { return lastReplyLang || (langChoice === "auto" ? browserLang() : langChoice); }
+  if (langSelect) {
+    langSelect.value = langChoice;
+    langSelect.addEventListener("change", () => {
+      langChoice = AI_LANGS.some(([x]) => x === langSelect.value) ? langSelect.value : "auto";
+      lastReplyLang = "";
+      try { localStorage.setItem("meetport_ai_lang", langChoice); } catch {}
+      if (voiceMode) abortVoice();
+      if (liveOn && liveState === "listening") { liveTurn++; liveListen(); }
+    });
+  }
+
   const history = []; // { role, content }
   let busy = false;
   let speakOn = true;
@@ -42,7 +84,7 @@
 
 
   // Warm, natural voice: prefer the most human-sounding voices installed on the device.
-  let cachedVoice = null;
+  const voiceCache = new Map();
   let voicesHooked = false;
   function spokenText(text) {
     let t = String(text || "");
@@ -54,73 +96,99 @@
     t = t.replace(/\s*\n\s*/g, ". ").replace(/\.\s*\./g, ".");
     return t.replace(/\s+/g, " ").trim();
   }
-  function scoreVoice(v) {
+  function scoreVoice(v, want) {
     const name = String(v.name || "");
     const lang = String(v.lang || "").replace("_", "-");
-    if (!/^en\b/i.test(lang)) return -1;
+    const wantFull = String(want || "en-US").replace("_", "-");
+    const wantBase = langBase(wantFull);
+    const vBase = langBase(lang);
+    if (vBase !== wantBase) return -1;
     let score = 10;
-    if (/^en-US/i.test(lang)) score += 6;
-    else if (/^en-(GB|AU|CA|IE)/i.test(lang)) score += 3;
+    if (lang.toLowerCase() === wantFull.toLowerCase()) score += 6;
+    else if (wantBase === "en" && /^en-(GB|AU|CA|IE)/i.test(lang)) score += 3;
     if (/premium/i.test(name)) score += 60;
     if (/enhanced/i.test(name)) score += 50;
     if (/siri/i.test(name)) score += 55;
     if (/natural/i.test(name)) score += 45;
     if (/neural/i.test(name)) score += 40;
+    if (/online/i.test(name)) score += 20;
+    if (/google/i.test(name)) score += 18;
     const preferred = [
       ["Ava", 30], ["Zoe", 28], ["Samantha", 26], ["Nicky", 24], ["Aaron", 22],
       ["Google US English", 34], ["Microsoft Aria", 36], ["Microsoft Jenny", 35], ["Microsoft Guy", 33],
       ["Allison", 18], ["Susan", 16], ["Evan", 15], ["Karen", 12], ["Moira", 12], ["Daniel", 10],
     ];
-    for (const [n, pts] of preferred) {
+    if (wantBase === "en") for (const [n, pts] of preferred) {
       if (name.toLowerCase().includes(n.toLowerCase())) { score += pts; break; }
+    }
+    // Warm female neural voices for the other languages.
+    const femaleByLang = {
+      es: ["Google español", "Paulina", "Mónica", "Monica", "Helena", "Sabina", "Dalia", "Elvira", "Paloma", "Luciana", "Francisca"],
+      fr: ["Google français", "Amélie", "Amelie", "Audrey", "Aurélie", "Marie", "Denise", "Hortense", "Julie"],
+      pt: ["Google português do Brasil", "Luciana", "Francisca", "Fernanda", "Joana"],
+      de: ["Google Deutsch", "Anna", "Helena", "Katja", "Marlene", "Vicki", "Petra"],
+      it: ["Google italiano", "Alice", "Elsa", "Federica", "Paola", "Bianca"],
+      ar: ["Google العربية", "Maged", "Laila", "Hoda", "Salma", "Zariyah"],
+      tr: ["Google Türkçe", "Yelda", "Filiz", "Emel"],
+      ru: ["Google русский", "Milena", "Katya", "Irina", "Svetlana", "Tatyana"],
+      uz: ["Google", "Uzbek"],
+      zh: ["Google 普通话", "Tingting", "Ting-Ting", "Meijia", "Xiaoxiao", "Huihui", "Yaoyao", "Sinji"],
+      ja: ["Google 日本語", "Kyoko", "O-ren", "Nanami", "Haruka", "Ayumi"],
+      ko: ["Google 한국의", "Yuna", "SunHi", "Heami"],
+      hi: ["Google हिन्दी", "Lekha", "Swara", "Kalpana", "Heera"],
+    };
+    for (const n of femaleByLang[wantBase] || []) {
+      if (name.toLowerCase().includes(n.toLowerCase())) { score += 24; break; }
     }
     if (/compact|espeak|robot/i.test(name)) score -= 30;
     // Ayoob asked for a friendly woman's voice for MeetPort AI's spoken replies.
-    if (/\b(Aaron|Guy|Daniel|Tom|Evan|Alex|Fred|Oliver|Arthur|Gordon|Rishi|Lee|Nathan|Reed|Rocko|Eddy|Grandpa)\b/i.test(name)) score -= 25;
-    if (/\b(Ava|Zoe|Samantha|Nicky|Allison|Susan|Karen|Moira|Aria|Jenny|Serena|Kate|Stephanie|Fiona|Tessa|Veena|Nicky|Shelley|Flo|Sandy|Female)\b/i.test(name)) score += 12;
+    if (/\b(Aaron|Guy|Daniel|Tom|Evan|Alex|Fred|Oliver|Arthur|Gordon|Rishi|Lee|Nathan|Reed|Rocko|Eddy|Grandpa|Jorge|Diego|Juan|Thomas|Nicolas|Nicola|Hans|Yannick|Paulo|Felipe|Cosimo|Luca|Cem|Yuri|Pavel|Hattori|Ichiro|InJoon)\b/i.test(name)) score -= 25;
+    if (/\b(Ava|Zoe|Samantha|Nicky|Allison|Susan|Karen|Moira|Aria|Jenny|Serena|Kate|Stephanie|Fiona|Tessa|Veena|Shelley|Flo|Sandy|Female|Paulina|Monica|Mónica|Amelie|Amélie|Anna|Alice|Milena|Yelda|Kyoko|Yuna|Tingting|Lekha)\b/i.test(name)) score += 12;
     if (v.localService === false) score += 4;
     return score;
   }
-  function pickVoice() {
+  function pickVoice(want) {
     try {
       const synth = window.speechSynthesis;
       if (!synth || !synth.getVoices) return null;
       if (!voicesHooked && "onvoiceschanged" in synth) {
         voicesHooked = true;
-        synth.addEventListener("voiceschanged", () => { cachedVoice = null; });
+        synth.addEventListener("voiceschanged", () => { voiceCache.clear(); });
       }
-      if (cachedVoice) return cachedVoice;
+      const key = String(want || "en-US");
+      if (voiceCache.has(key)) return voiceCache.get(key);
       const voices = synth.getVoices() || [];
       let best = null;
       let bestScore = 0;
       for (const v of voices) {
-        const s = scoreVoice(v);
+        const s = scoreVoice(v, key);
         if (s > bestScore) { best = v; bestScore = s; }
       }
-      cachedVoice = best;
+      if (voices.length) voiceCache.set(key, best);
       return best;
     } catch { return null; }
   }
-  function applyVoice(u) {
-    const v = pickVoice();
+  function applyVoice(u, lang) {
+    const want = lang || speakLang();
+    const v = pickVoice(want);
     if (v) {
       u.voice = v;
-      if (v.lang) u.lang = v.lang;
+      u.lang = v.lang || want;
     } else {
-      u.lang = navigator.language && /^en/i.test(navigator.language) ? navigator.language : "en-US";
+      u.lang = want;
     }
     u.rate = 1;
-    u.pitch = 1;
+    u.pitch = 1.02;
   }
 
-  function speak(text, force) {
+  function speak(text, force, lang) {
     if ((!speakOn && !force) || !window.speechSynthesis || !text) return;
     try {
       window.speechSynthesis.cancel();
       const spoken = spokenText(text);
       if (!spoken) return;
       const u = new SpeechSynthesisUtterance(spoken);
-      applyVoice(u);
+      applyVoice(u, lang);
       window.speechSynthesis.speak(u);
     } catch {}
   }
@@ -207,7 +275,9 @@
     if (ctx.airport) payload.airport = ctx.airport;
     if (ctx.gate) payload.gate = ctx.gate;
     if (ctx.mode) payload.mode = ctx.mode;
+    payload.lang = requestLang();
     let reply = "";
+    let replyLang = "";
     try {
       const res = await fetch(API_BASE + "/api/concierge", {
         method: "POST",
@@ -217,16 +287,24 @@
       });
       let data = {};
       try { data = await res.json(); } catch {}
-      if (res.ok && data && typeof data.reply === "string" && data.reply.trim()) reply = data.reply.trim();
+      if (res.ok && data && typeof data.reply === "string" && data.reply.trim()) {
+        reply = data.reply.trim();
+        if (typeof data.replyLang === "string") replyLang = supportedLang(data.replyLang);
+      }
       else if (data && data.error) reply = data.error;
     } catch {}
     if (!reply) reply = "Sorry, I couldn't reach MeetPort AI just now. Please try again in a moment.";
     pending.remove();
-    addMsg("bot", reply);
+    lastReplyLang = replyLang || "";
+    const botEl = addMsg("bot", reply);
+    if (lastReplyLang) {
+      botEl.lang = lastReplyLang;
+      botEl.dir = langBase(lastReplyLang) === "ar" ? "rtl" : "ltr";
+    }
     history.push({ role: "user", content: message });
     history.push({ role: "assistant", content: reply.slice(0, 400) });
     while (history.length > 4) history.shift();
-    if (viaVoice !== "live") speak(reply, viaVoice === true && !panel.classList.contains("hidden"));
+    if (viaVoice !== "live") speak(reply, viaVoice === true && !panel.classList.contains("hidden"), lastReplyLang || undefined);
     busy = false;
     if (micBtn) micBtn.disabled = !SpeechRec;
     syncComposer();
@@ -340,7 +418,7 @@
     try {
       const rec = new SpeechRec();
       recognition = rec;
-      rec.lang = navigator.language || "en-US";
+      rec.lang = listenLang();
       rec.interimResults = true;
       rec.continuous = false;
       rec.maxAlternatives = 1;
@@ -503,7 +581,7 @@
     let rec;
     try { rec = new SpeechRec(); } catch { livePause("Tap the pin to start listening again."); return; }
     liveRec = rec;
-    rec.lang = navigator.language || "en-US";
+    rec.lang = listenLang();
     rec.interimResults = true;
     rec.continuous = false;
     rec.maxAlternatives = 1;
@@ -591,7 +669,7 @@
     liveSetState("speaking", reply);
     try {
       const u = new SpeechSynthesisUtterance(spokenText(reply) || reply);
-      applyVoice(u);
+      applyVoice(u, lastReplyLang || undefined);
       u.onend = done;
       u.onerror = done;
       liveUtterance = u;

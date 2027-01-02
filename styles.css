@@ -4112,3 +4112,35 @@ body .bp-error {
   .concierge-live[data-state="speaking"] .live-ring-1 { opacity: 0.6; transform: scale(1); }
 }
 
+
+/* MeetPort AI language selector (2027-01-02a) */
+#conciergePanel .concierge-lang {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 30px; padding: 0 6px 0 9px; margin-left: auto;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff; border-radius: 999px;
+  max-width: 150px; min-width: 0; cursor: pointer;
+}
+#conciergePanel .concierge-lang svg { flex: 0 0 auto; opacity: 0.9; }
+#conciergePanel .concierge-lang-select {
+  appearance: none; -webkit-appearance: none;
+  border: 0; background: transparent; color: #fff;
+  font: inherit; font-size: 0.74rem; font-weight: 600;
+  padding: 0 14px 0 0; margin: 0; height: 28px;
+  max-width: 112px; min-width: 0; cursor: pointer;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='white' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  background-repeat: no-repeat; background-position: right 2px center;
+  text-overflow: ellipsis;
+}
+#conciergePanel .concierge-lang-select option { color: #10203a; background: #fff; }
+#conciergePanel .concierge-lang-select:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.7); outline-offset: 2px; border-radius: 6px; }
+#conciergePanel .concierge-lang + .concierge-close,
+#conciergePanel #conciergeClose { margin-left: 0; }
+#conciergePanel .concierge-head { gap: 6px; }
+#conciergePanel .concierge-msg-bot[dir="rtl"] { text-align: right; }
+@media (max-width: 380px) {
+  #conciergePanel #conciergeSpeakToggle { padding: 0 8px; }
+  #conciergePanel .concierge-lang { padding: 0 4px 0 7px; max-width: 124px; }
+  #conciergePanel .concierge-lang-select { max-width: 92px; font-size: 0.72rem; }
+}
