@@ -488,6 +488,241 @@ async function setAvailability(next) {
   }
 }
 
+// Join alerts live only in this tab's memory; nothing is saved or sent to the server.
+const joinAlerts = {
+  enabled: false, userId: null, seen: new Map(), blocked: new Set(),
+  audio: null, timer: null, notifications: [], generation: 0
+};
+
+function joinAlertsSignedIn() { return !!state.user && !!state.token; }
+
+function clearJoinAlerts() {
+  joinAlerts.enabled = false;
+  joinAlerts.userId = null;
+  joinAlerts.seen.clear();
+  joinAlerts.blocked.clear();
+  joinAlerts.generation += 1;
+  clearTimeout(joinAlerts.timer);
+  joinAlerts.timer = null;
+  const toast = document.getElementById("joinAlertToast");
+  if (toast) { toast.textContent = ""; toast.classList.add("hidden"); }
+  joinAlerts.notifications.forEach((n) => { try { n.close(); } catch {} });
+  joinAlerts.notifications = [];
+  if (joinAlerts.audio) {
+    try { Promise.resolve(joinAlerts.audio.close()).catch(() => {}); } catch {}
+    joinAlerts.audio = null;
+  }
+  document.querySelectorAll(".join-alert-panel, .join-alert-header").forEach((el) => el.remove());
+}
+
+function syncJoinAlertSession() {
+  const id = joinAlertsSignedIn() ? String(state.user.id) : null;
+  if (joinAlerts.userId !== null && joinAlerts.userId !== id) clearJoinAlerts();
+  if (id !== null) joinAlerts.userId = id;
+}
+
+function joinAlertEligible(t, code) {
+  if (!t || t.id === null || t.id === undefined) return false;
+  const id = String(t.id);
+  if (state.user && id === String(state.user.id)) return false;
+  if (joinAlerts.blocked.has(id) || t.blocked === true || t.is_blocked === true) return false;
+  if (t.airport_code && String(t.airport_code).toUpperCase() !== code) return false;
+  return true;
+}
+
+function rememberJoinTravelers(code, travelers, quiet) {
+  let seen = joinAlerts.seen.get(code);
+  const initial = !seen;
+  if (!seen) {
+    seen = new Set();
+    joinAlerts.seen.set(code, seen);
+  }
+  const arrived = [];
+  (travelers || []).forEach((t) => {
+    if (!joinAlertEligible(t, code)) return;
+    const id = String(t.id);
+    if (seen.has(id)) return;
+    seen.add(id);
+    if (initial || quiet || !joinAlerts.enabled) return;
+    const current = resolveAirport(state.airportQuery);
+    if (!current || current.code !== code) return;
+    // A planned traveler has not arrived yet; announce them when viewing planned or all travelers.
+    if (t.mode === "upcoming" && state.matchFilter === "live" && !(state.liveLayover && state.liveLayover.mode === "upcoming")) return;
+    arrived.push(t);
+  });
+  return arrived;
+}
+
+function joinAlertContext() {
+  syncJoinAlertSession();
+  return { generation: joinAlerts.generation, signedIn: joinAlertsSignedIn() };
+}
+
+function processJoinAlerts(code, data, context) {
+  syncJoinAlertSession();
+  if (!joinAlertsSignedIn() || context.generation !== joinAlerts.generation) return;
+  const arrived = rememberJoinTravelers(code, data.travelers || [], !context.signedIn);
+  if (!arrived.length) return;
+  const names = arrived.map((t) => String(t.name || "A traveler"));
+  const who = names.length === 1 ? names[0]
+    : names.length === 2 ? names[0] + " and " + names[1]
+    : names[0] + " and " + (names.length - 1) + " other travelers";
+  const message = who + " just joined " + code + "!";
+
+  let toast = document.getElementById("joinAlertToast");
+  if (!toast) {
+    toast = document.createElement("div");
+    toast.id = "joinAlertToast";
+    toast.className = "join-alert-toast";
+    toast.setAttribute("role", "status");
+    toast.setAttribute("aria-live", "polite");
+    document.body.appendChild(toast);
+  }
+  toast.textContent = "";
+  const label = document.createElement("span");
+  label.textContent = message;
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "join-alert-close";
+  close.setAttribute("aria-label", "Dismiss arrival alert");
+  close.textContent = "×";
+  close.onclick = () => toast.classList.add("hidden");
+  toast.append(label, close);
+  toast.classList.remove("hidden");
+  clearTimeout(joinAlerts.timer);
+  joinAlerts.timer = setTimeout(() => toast.classList.add("hidden"), 7000);
+
+  playJoinChime();
+  try {
+    if (document.hidden && window.Notification && window.Notification.permission === "granted") {
+      const n = new window.Notification("MeetPort", {
+        body: message, icon: "/favicon.png", tag: "meetport-join-" + code
+      });
+      joinAlerts.notifications.push(n);
+      n.onclick = () => { try { window.focus(); n.close(); } catch {} };
+      if (joinAlerts.notifications.length > 10) joinAlerts.notifications.shift();
+    }
+  } catch {
+    // Some mobile browsers only support notifications from a service worker; in-page alerts still work.
+  }
+}
+
+function unlockJoinAudio() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!joinAlerts.audio || joinAlerts.audio.state === "closed") joinAlerts.audio = new AC();
+    const ctx = joinAlerts.audio;
+    if (ctx.state === "suspended") Promise.resolve(ctx.resume()).catch(() => {});
+    const source = ctx.createBufferSource();
+    source.buffer = ctx.createBuffer(1, 1, 22050);
+    source.connect(ctx.destination);
+    source.start(0);
+  } catch {}
+}
+
+function playJoinChime() {
+  try {
+    const ctx = joinAlerts.audio;
+    if (!ctx || ctx.state === "closed") return;
+    const play = () => {
+      if (!joinAlerts.enabled || joinAlerts.audio !== ctx) return;
+      [523.25, 659.25].forEach((frequency, i) => {
+        const start = ctx.currentTime + 0.02 + i * 0.16;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(frequency, start);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.08, start + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.45);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.48);
+      });
+    };
+    if (ctx.state === "suspended") Promise.resolve(ctx.resume()).then(play).catch(() => {});
+    else play();
+  } catch {}
+}
+
+function toggleJoinAlerts() {
+  syncJoinAlertSession();
+  if (!joinAlertsSignedIn()) return;
+  if (joinAlerts.enabled) {
+    joinAlerts.enabled = false;
+  } else {
+    const airport = resolveAirport(state.airportQuery);
+    if (airport && !airport.pending && Object.prototype.hasOwnProperty.call(state.liveByAirport, airport.code)) {
+      rememberJoinTravelers(airport.code, state.liveByAirport[airport.code], true);
+    }
+    joinAlerts.enabled = true;
+    unlockJoinAudio();
+    try {
+      if (window.Notification && window.Notification.permission === "default") {
+        const permission = window.Notification.requestPermission();
+        if (permission && typeof permission.catch === "function") permission.catch(() => {});
+      }
+    } catch {}
+  }
+  renderJoinAlerts();
+}
+
+function makeJoinAlertToggle(extraClass) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "join-alert-toggle " + extraClass;
+  btn.setAttribute("role", "switch");
+  btn.innerHTML =
+    '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>' +
+    '<span>Notify me when someone joins</span><span class="join-alert-switch" aria-hidden="true"></span>';
+  return btn;
+}
+
+function renderJoinAlerts() {
+  syncJoinAlertSession();
+  const head = document.getElementById("matchesHead");
+  const grid = document.getElementById("matchesGrid");
+  if (!head || !grid) return;
+  const airport = resolveAirport(state.airportQuery);
+  const visible = joinAlertsSignedIn() && state.activeTab === "matches" && !!airport && !airport.pending;
+  const empty = grid.querySelector(".people-empty");
+  let header = head.querySelector(".join-alert-header");
+
+  if (!visible || empty) {
+    if (header) header.remove();
+  } else if (grid.querySelector(".match-card")) {
+    if (!header) {
+      header = makeJoinAlertToggle("join-alert-header");
+      document.getElementById("matchesSub").insertAdjacentElement("afterend", header);
+    }
+  }
+  if (visible && empty && !empty.querySelector(".join-alert-panel")) {
+    const panel = document.createElement("div");
+    panel.className = "join-alert-panel";
+    panel.appendChild(makeJoinAlertToggle("join-alert-prominent"));
+    const note = document.createElement("p");
+    note.className = "join-alert-note";
+    note.textContent = "No email or phone needed—alerts while this tab is open.";
+    panel.appendChild(note);
+    const aiButton = empty.querySelector(".people-concierge-btn");
+    if (aiButton) empty.insertBefore(panel, aiButton);
+    else empty.appendChild(panel);
+  } else if (!visible && empty) {
+    empty.querySelectorAll(".join-alert-panel").forEach((el) => el.remove());
+  }
+  document.querySelectorAll(".join-alert-toggle").forEach((btn) => {
+    btn.setAttribute("aria-checked", String(joinAlerts.enabled));
+    btn.title = joinAlerts.enabled ? "Arrival alerts are on" : "Turn on arrival alerts";
+  });
+}
+
+document.addEventListener("click", (e) => {
+  const btn = e.target && e.target.closest && e.target.closest(".join-alert-toggle");
+  if (btn) toggleJoinAlerts();
+});
+
 function render() {
   renderAvailabilityToggle();
   applyLayout();
@@ -1232,6 +1467,7 @@ function handleAutoLogout() {
   messagePops.clear();
   popupSeeded = false;
   state.threadStatus = {};
+  clearJoinAlerts();
   stopHelloPolling();
   try { localStorage.removeItem(TOKEN_KEY); } catch {}
   try { sessionStorage.removeItem(TAB_KEY); } catch {}
@@ -1394,12 +1630,14 @@ async function loadMatches(code) {
   if (matchesRefreshInFlight) return;
   matchesRefreshInFlight = true;
   matchesLoadedFor[matchesKey(code)] = Date.now();
+  const alertContext = joinAlertContext();
   try {
     let q = "/api/matches?airport=" + encodeURIComponent(code) + "&mode=all";
     if (state.travelDate) q += "&travel_date=" + encodeURIComponent(state.travelDate);
     const data = await api(q);
     state.liveByAirport[code] = data.travelers || [];
     state.liveTotal[code] = data.live_total || 0;
+    try { processJoinAlerts(code, data, alertContext); } catch {}
     const airport = resolveAirport(state.airportQuery);
     if (airport && airport.code === code) render();
   } catch {
@@ -1411,9 +1649,9 @@ async function loadMatches(code) {
 
 const MATCHES_REFRESH_MS = 15000;
 setInterval(() => {
-  if (document.visibilityState !== "visible") return;
+  if (document.visibilityState !== "visible" && !joinAlerts.enabled) return;
   if (!state.token || !state.user) return;
-  if (state.activeTab !== "matches") return;
+  if (state.activeTab !== "matches" && !joinAlerts.enabled) return;
   const airport = resolveAirport(state.airportQuery);
   if (!airport) return;
   loadMatches(airport.code);
@@ -1476,6 +1714,7 @@ async function signOut() {
   messagePops.clear();
   popupSeeded = false;
   state.threadStatus = {};
+  clearJoinAlerts();
   stopHelloPolling();
   try { localStorage.removeItem(TOKEN_KEY); } catch {}
   try { sessionStorage.removeItem(TAB_KEY); } catch {}
@@ -2522,6 +2761,26 @@ if (els.setupModal) {
     if (e.key === "Escape" && state.setupOpen && els.safetyModal.classList.contains("hidden")) closeSetupModal();
   });
 }
+
+// Keep join-alert controls in sync with traveler rendering and preserve keyboard focus.
+const _renderBeforeJoinAlerts = render;
+render = function () {
+  const active = document.activeElement;
+  const hadFocus = !!(active && active.classList && active.classList.contains("join-alert-toggle"));
+  const result = _renderBeforeJoinAlerts();
+  renderJoinAlerts();
+  if (hadFocus) {
+    const next = Array.from(document.querySelectorAll(".join-alert-toggle")).find((btn) => btn.getClientRects().length);
+    if (next && document.activeElement !== next) next.focus({ preventScroll: true });
+  }
+  return result;
+};
+
+const _applyLayoutBeforeJoinAlerts = applyLayout;
+applyLayout = function () {
+  _applyLayoutBeforeJoinAlerts();
+  renderJoinAlerts();
+};
 
 // Keep the top-bar pill current whenever the page re-renders.
 const _applyLayoutBeforeLiveBar = applyLayout;
@@ -4086,6 +4345,7 @@ function peerGate(peerId) {
       setShieldStatus((err && err.message) || "Could not block this traveler. Please try again.");
       return;
     }
+    joinAlerts.blocked.add(String(id));
     if (state.openThread && String(state.openThread) === String(id)) state.openThread = null;
     // Remove locally right away so the board updates before the refresh returns.
     try {
