@@ -27,7 +27,7 @@
 
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=20270102d" />
+  <link rel="stylesheet" href="styles.css?v=20270102e" />
 </head>
 <body>
   <header class="topbar">
@@ -55,9 +55,15 @@
       <h2>What stays on your device</h2>
       <p>Your browser keeps your session, which messages you have already seen, and whether you accepted the Safety &amp; Liability Notice. A random device key lets you return to your layover without an account.</p>
       <h2>How we use it</h2>
-      <p>We use this information only to show you to travelers at your airport, match you by gate, layover window, and shared interests, and deliver messages. We do not sell your personal information. Other travelers see your display name and the optional details you choose to share, such as your headline, interests, and gate.</p>
+      <p>We use this information only to show you to travelers at your airport, match you by gate, layover window, and shared interests, and deliver messages. We do not sell your personal information. Other travelers see your display name and the optional details you choose to share, such as your headline and interests. Your exact gate is hidden from other travelers and shown only as “Near you” until you and that traveler have both said Hello to each other; after you are mutually connected, you can each see the other’s gate. You always see your own gate.</p>
       <h2>Automatic erasure</h2>
-      <p>Active layover profiles, conversations, and voice clips are automatically erased after departure. Either traveler can tap “End &amp; erase” to delete that conversation right away. Signing out or ending a layover also erases that traveler’s profile, conversations, and voice notes. Conversations with no new messages for 6 hours, and layovers that have finished, are erased automatically.</p>
+      <p>Active layover profiles, conversations, and voice clips are automatically erased after the departure time you enter. <strong>If no departure time is provided, they are automatically erased after 12 hours.</strong> Either traveler can tap “End &amp; erase” to delete that conversation right away. Signing out or ending a layover also erases that traveler’s profile, conversations, and voice notes. Conversations with no new messages for 6 hours, and layovers that have finished, are erased automatically.</p>
+      <h2>MeetPort AI and voice</h2>
+      <p>When you ask MeetPort AI a question or speak to it, your question and spoken voice input are processed in real time, using Cloudflare Workers AI for text and realistic voice responses, together with your browser’s speech features when applicable, solely to answer your request. MeetPort does not store personal voice recordings of your conversations with MeetPort AI and does not build advertising profiles.</p>
+      <h2>Safety reports</h2>
+      <p>When a traveler submits a Report, MeetPort may temporarily retain the report, the reported message snippet, and related context solely to review safety or abuse concerns and protect travelers, and then deletes it once the report has been handled. You can Block or Report any traveler from their card or from the chat header, without providing an email address or phone number.</p>
+      <h2>Who we are</h2>
+      <p>MeetPort is operated by MeetPort LLC ("MeetPort").</p>
       <h2>Your choices</h2>
       <p>You can sign out at any time, which erases your active layover. To ask about or delete your information, contact MeetPort support at <a href="mailto:support@meetportapp.com">support@meetportapp.com</a>.</p>
       <h2>Contact</h2>
@@ -70,10 +76,10 @@
       <a href="./">Home</a>
       <a href="privacy.html">Privacy</a>
       <a href="terms.html">Terms</a>
-      <a class="footer-support" href="mailto:support@meetportapp.com">support@meetportapp.com</a>
+      <a class="footer-support" href="mailto:support@meetportapp.com" aria-label="Support: email support@meetportapp.com">Support</a>
     </nav>
   </footer>
-  <script src="site-menu.js?v=20270102d"></script>
+  <script src="site-menu.js?v=20270102e"></script>
   <!-- MeetPort AI: floating bottom-center button + compact voice/text panel -->
   <button type="button" id="conciergeFab" class="concierge-fab" aria-haspopup="dialog" aria-expanded="false" aria-controls="conciergePanel" aria-label="MeetPort AI" title="MeetPort AI">
     <span class="fab-pin-wrap" aria-hidden="true">
@@ -154,6 +160,6 @@
     </div>
   </section>
 
-  <script src="/meetport-ai.js?v=20270102d"></script>
+  <script src="/meetport-ai.js?v=20270102e"></script>
 </body>
 </html>

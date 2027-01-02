@@ -643,11 +643,10 @@ function render() {
         "</div>" +
         '<div class="match-head-side">' +
           '<span class="match-mood' + (m.availability === "busy" ? " is-busy" : "") + '">' + (m.availability === "busy" ? "Busy" : "Available") + '</span>' +
-          safetyShieldHtml(m.userId, m.name) +
         '</div>' +
       "</div>" +
       '<div class="match-meta">' +
-        "<span>" + (m.displayGate ? "Gate <strong>" + escapeHtml(m.displayGate) + "</strong>" : "Gate not shared") +
+        "<span>" + gateLabelHtml(m) +
           (m.flight ? " · " + escapeHtml(m.flight) : "") + (m.live ? "" : " · ~" + m.walk + " min walk") + "</span>" +
         "<span>" + (m.live && m.mode === "upcoming"
           ? "Planning to be at <strong>" + escapeHtml(airport.code) + "</strong> on <strong>" + escapeHtml(formatTravelDate(m.travelDate)) + "</strong>"
@@ -664,6 +663,7 @@ function render() {
           ? '<div class="icebreaker"><p>“' + escapeHtml(m.icebreakers[idx % m.icebreakers.length]) + "”</p>" +
             '<button type="button" class="btn btn-secondary swap-btn">Swap Icebreaker</button></div>'
           : "") +
+        (m.userId ? '<div class="match-card-safety">' + safetyShieldHtml(m.userId, m.name) + "</div>" : "") +
       "</div>";
 
     card.querySelector(".suggest-btn").onclick = () => {
@@ -1343,7 +1343,8 @@ function liveToMatch(t, idx) {
     org: "",
     interests,
     shared,
-    displayGate: t.gate || "",
+    displayGate: t.gateHidden ? "" : (t.gate || ""),
+    gateRevealed: t.gateHidden === false || (t.gateHidden === undefined && !!t.gate && isMutuallyConnected(t.id)),
     flight: t.flight_number || "",
     walk: 0,
     overlap: Math.max(30, windowMins - idx * 5),
@@ -1724,10 +1725,11 @@ function conversationCard(c, unseenIds) {
       '<button type="button" class="thread-back" data-close-thread aria-label="Back to messages">‹</button>' +
       '<div class="conversation-avatar" aria-hidden="true">' + escapeHtml(initials(c.name)) + "</div>" +
       "<div class=\"conversation-head-main\"><h4>" + escapeHtml(c.name) + (c.airport ? " · " + escapeHtml(c.airport) : "") +
+        (isMutuallyConnected(key) ? (peerGate(key) ? ' <span class="conversation-gate">Gate ' + escapeHtml(peerGate(key)) + "</span>" : "") : ' <span class="conversation-gate gate-near-you">Near you</span>') +
         (hasNew ? ' <span class="hello-new-pill">New</span>' : "") + "</h4>" +
         (c.headline ? '<span class="muted">' + escapeHtml(c.headline) + "</span>" : "") + "</div>" +
       '<button type="button" class="chat-erase-btn" data-erase-thread="' + escapeHtml(key) + '" title="End this chat and permanently erase its messages and voice notes">End &amp; erase</button>' +
-      safetyShieldHtml(key, c.name) +
+      '<div class="conversation-safety">' + safetyShieldHtml(key, c.name) + "</div>" +
     "</header>" +
     '<p class="chat-erase-hint">Your chat erases automatically right after your conversation ends.</p>' +
     '<div class="chat-thread" data-thread="' + escapeHtml(key) + '">' +
@@ -2811,7 +2813,33 @@ const SAFETY_SHIELD_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill=
 function safetyShieldHtml(userId, name) {
   if (!userId) return "";
   const safeName = escapeHtml(name || "this traveler");
-  return '<button type="button" class="safety-shield-btn" data-safety-user="' + escapeHtml(userId) + '" data-safety-name="' + safeName + '" aria-label="Safety options: report or block ' + safeName + '" title="Report or block">' + SAFETY_SHIELD_SVG + "</button>";
+  const attrs = ' data-safety-user="' + escapeHtml(userId) + '" data-safety-name="' + safeName + '"';
+  return '<span class="safety-quick-actions">' +
+    '<button type="button" class="safety-quick-btn"' + attrs + ' data-safety-action="report" aria-label="Report ' + safeName + '" title="Report ' + safeName + '">Report</button>' +
+    '<button type="button" class="safety-quick-btn is-block"' + attrs + ' data-safety-action="block" aria-label="Block ' + safeName + '" title="Block ' + safeName + '">Block</button>' +
+    "</span>";
+}
+
+// Gate privacy: another traveler's exact gate is shown only after both travelers have said Hello.
+function gateLabelHtml(m) {
+  if (m.live && !m.gateRevealed) return '<span class="gate-near-you" title="Exact gate is shared once you both say Hello">Near you</span>';
+  return m.displayGate ? "Gate <strong>" + escapeHtml(m.displayGate) + "</strong>" : "Gate not shared";
+}
+function isMutuallyConnected(peerId) {
+  const id = String(peerId);
+  const sent = (state.hellos.sent || []).some((h) => String(h.to_user_id) === id);
+  const received = (state.hellos.received || []).some((h) => String(h.from_user_id) === id);
+  return sent && received;
+}
+function peerGate(peerId) {
+  const id = String(peerId);
+  for (const h of (state.hellos.sent || [])) if (String(h.to_user_id) === id && h.to_gate) return h.to_gate;
+  for (const h of (state.hellos.received || [])) if (String(h.from_user_id) === id && h.from_gate) return h.from_gate;
+  for (const code of Object.keys(state.liveByAirport || {})) {
+    const t = (state.liveByAirport[code] || []).find((x) => String(x.id) === id);
+    if (t && t.gate && !t.gateHidden) return t.gate;
+  }
+  return "";
 }
 
 // ==========================================================================
@@ -4006,6 +4034,18 @@ function safetyShieldHtml(userId, name) {
       '<div class="modal-actions"><button type="button" class="link-btn" data-shield="' + (fromBoard ? "board" : "close") + '">' + (fromBoard ? "Back" : "Cancel") + '</button></div>';
   }
 
+  function renderBlockConfirm() {
+    const n = escapeHtml(firstName());
+    title.textContent = "Block " + firstName() + "?";
+    body.innerHTML =
+      '<p class="shield-lead">' + escapeHtml(target.name) + ' will be hidden from your match board, your conversation will be erased, and they will not be able to message you.</p>' +
+      '<div class="shield-actions">' +
+        '<button type="button" class="shield-action shield-danger" data-shield="block"><strong>Block ' + n + '</strong><span>No email or phone number is needed.</span></button>' +
+      '</div>' +
+      '<p class="shield-status" role="status"></p>' +
+      '<div class="modal-actions"><button type="button" class="link-btn" data-shield="close">Cancel</button></div>';
+  }
+
   function renderReasons() {
     const n = escapeHtml(firstName());
     title.textContent = "Report " + firstName();
@@ -4057,6 +4097,7 @@ function safetyShieldHtml(userId, name) {
     refreshAfterBlock();
     try { render(); } catch {}
     try { showErasedNotice("You blocked " + n + ". They are hidden from your match board and your conversation was erased."); } catch {}
+    try { showShareToast("Blocked " + n + ". They are hidden and your conversation was erased."); } catch {}
   }
 
   async function doReport(reason) {
@@ -4070,6 +4111,7 @@ function safetyShieldHtml(userId, name) {
       setShieldStatus((err && err.message) || "Could not send the report. Please try again.");
       return;
     }
+    try { showShareToast("Report sent. Thank you for helping keep MeetPort safe."); } catch {}
     title.textContent = "Report sent";
     body.innerHTML =
       '<p class="shield-done">Thank you. Your report about ' + escapeHtml(n) + ' was sent to MeetPort.</p>' +
@@ -4279,11 +4321,14 @@ function safetyShieldHtml(userId, name) {
   });
 
   document.addEventListener("click", (e) => {
-    const btn = e.target.closest && e.target.closest(".safety-shield-btn");
+    const btn = e.target.closest && e.target.closest(".safety-shield-btn, .safety-quick-btn");
     if (!btn) return;
     e.preventDefault();
     e.stopPropagation();
     open(btn.getAttribute("data-safety-user"), btn.getAttribute("data-safety-name"));
+    const action = btn.getAttribute("data-safety-action");
+    if (action === "report") renderReasons();
+    else if (action === "block") renderBlockConfirm();
   });
 })();
 
