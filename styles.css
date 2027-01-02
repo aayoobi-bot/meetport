@@ -4397,3 +4397,33 @@ body #conciergeFab.concierge-fab:active { transform: translateY(0) scale(0.96); 
 .conversation-safety { flex: 1 0 100%; display: flex; justify-content: flex-end; gap: 6px; margin-top: 2px; }
 .gate-near-you { color: #475569; }
 .conversation-gate { display: inline-block; margin-left: 6px; font-size: 0.78rem; font-weight: 600; color: #475569; }
+
+/* Draggable MeetPort AI pin (2027-01-02f). Default position is unchanged until the user moves it. */
+body #conciergeFab.concierge-fab,
+body #conciergeFab.concierge-fab:hover,
+body #conciergeFab.concierge-fab:focus {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+}
+body #conciergeFab.concierge-fab:active,
+body #conciergeFab.concierge-fab.is-dragging,
+body #conciergeFab.concierge-fab.is-dragging:hover,
+body #conciergeFab.concierge-fab.is-dragging:focus {
+  cursor: grabbing;
+}
+body #conciergeFab.concierge-fab.is-dragging,
+body #conciergeFab.concierge-fab.is-dragging:hover,
+body #conciergeFab.concierge-fab.is-dragging:active,
+body #conciergeFab.concierge-fab.is-dragging:focus {
+  transform: none;
+  transition: none;
+}
+#conciergeFab .fab-pin-wrap,
+#conciergeFab .fab-pin-wrap * {
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
